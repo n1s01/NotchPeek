@@ -1,25 +1,29 @@
 import AppKit
 
 /// Where a desktop's icons are drawn, given the signed number of desktops
-/// between it and the visible one: ±1 rests beside the notch, 0 is behind it,
-/// beyond ±1 drifts outwards and dissolves.
+/// between it and the visible one: 0 is behind the notch, ±1 rests beside it,
+/// ±2 sits further out, smaller and dimmer, and ±3 has dissolved.
 struct Placement: Equatable {
     /// Offset from the screen centre.
     let x: Double
     let scale: Double
     let alpha: Double
 
-    init(distance: Double, layout: ScreenLayout) {
+    /// `inner` is how far the icons of the next desktop towards the notch reach
+    /// outwards from their centre, so that the second step never overlaps them.
+    init(distance: Double, inner: Double, layout: ScreenLayout) {
         let away = abs(distance)
         if away <= 1 {
             x = distance * Double(layout.rest)
             scale = 0.7 + 0.3 * away
             alpha = smoothstep(0.35, layout.hasNotch ? 0.7 : 0.95, away)
         } else {
-            let out = min(away - 1, 1)
-            x = (distance < 0 ? -1 : 1) * (Double(layout.rest) + out * 44)
-            scale = 1 - 0.4 * out
-            alpha = 1 - smoothstep(0, 1, out)
+            let second = min(away - 1, 1), out = max(0, min(away - 2, 1))
+            let far = 0.8
+            let spacing = inner + 6 + Double(layout.iconSize) * far / 2
+            x = (distance < 0 ? -1 : 1) * (Double(layout.rest) + second * spacing + out * 28)
+            scale = 1 - (1 - far) * second - 0.3 * out
+            alpha = (1 - 0.4 * second) * (1 - smoothstep(0, 1, out))
         }
     }
 }
@@ -34,6 +38,16 @@ final class ClusterLayer: CALayer {
 
     static func size(for layout: ScreenLayout) -> CGSize {
         CGSize(width: (layout.iconSize * 1.42 + 14).rounded(.up) * 2, height: layout.panelFrame.height)
+    }
+
+    /// Distance from the centre of the front icon to the outer edge of the stack.
+    static func extent(appCount: Int, layout: ScreenLayout) -> Double {
+        let icon = Double(layout.iconSize)
+        switch appCount {
+        case ...1: return icon * 0.5
+        case 2: return icon * (0.62 + 0.39)
+        default: return icon * 1.42 + 8
+        }
     }
 
     /// `side` is -1 left of the notch and 1 right of it.

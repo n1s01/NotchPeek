@@ -23,7 +23,9 @@ enum Preview {
             root.frame = CGRect(origin: .zero, size: size)
             for (index, space) in state.spaces.enumerated() {
                 let distance = Double(index - start) - step
-                let at = Placement(distance: distance, layout: layout)
+                let inner = state.spaces[safe: index + (distance < 0 ? 1 : -1)]?.apps.count ?? 1
+                let at = Placement(distance: distance, inner: ClusterLayer.extent(appCount: inner, layout: layout),
+                                   layout: layout)
                 let cluster = ClusterLayer(side: distance < 0 ? -1 : 1, layout: layout)
                 cluster.show(apps: space.apps)
                 cluster.position = CGPoint(x: size.width / 2 + at.x, y: size.height / 2)

@@ -5,22 +5,29 @@ import AppKit
 private final class Cluster {
     var slot: Spring
     var presence = Spring(0)
+    var extent: Spring
+    private let layout: ScreenLayout
     private let layers: [ClusterLayer]
     private let windows: [OverlayWindow]
 
     init(index: Int, layout: ScreenLayout, space: OverlaySpace) {
         slot = Spring(Double(index))
+        extent = Spring(ClusterLayer.extent(appCount: 1, layout: layout))
+        self.layout = layout
         layers = [-1, 1].map { ClusterLayer(side: $0, layout: layout) }
         windows = layers.map {
             OverlayWindow(layer: $0, size: ClusterLayer.size(for: layout), on: layout, space: space)
         }
     }
 
-    func show(apps: [pid_t]) { layers.forEach { $0.show(apps: apps) } }
+    func show(apps: [pid_t]) {
+        layers.forEach { $0.show(apps: apps) }
+        extent.target = ClusterLayer.extent(appCount: apps.count, layout: layout)
+    }
     func close() { windows.forEach { $0.close() } }
 
-    func place(distance: Double, visibility: Double, center: CGPoint, layout: ScreenLayout) {
-        let at = Placement(distance: distance, layout: layout)
+    func place(distance: Double, inner: Double, visibility: Double, center: CGPoint) {
+        let at = Placement(distance: distance, inner: inner, layout: layout)
         let grow = max(0, min(1, presence.value))
         let active = distance < 0 ? 0 : 1
         windows[1 - active].place(center: center, scale: 1, alpha: 0)
@@ -168,13 +175,18 @@ final class DisplayOverlay: NSObject {
         for (id, cluster) in clusters {
             cluster.slot.step(dt, speed: 14)
             cluster.presence.step(dt, speed: 14)
+            cluster.extent.step(dt, speed: 14)
             if cluster.presence.target == 0, cluster.presence.isSettled {
                 cluster.close()
                 clusters[id] = nil
                 continue
             }
-            busy = busy || !cluster.slot.isSettled || !cluster.presence.isSettled
-            cluster.place(distance: cluster.slot.value - progress.value, visibility: shown, center: center, layout: layout)
+            busy = busy || !cluster.slot.isSettled || !cluster.presence.isSettled || !cluster.extent.isSettled
+            let distance = cluster.slot.value - progress.value
+            let neighbour = Int(cluster.slot.target) + (distance < 0 ? 1 : -1)
+            let inner = state.spaces[safe: neighbour].flatMap { clusters[$0.id]?.extent.value }
+            cluster.place(distance: distance, inner: inner ?? Double(layout.iconSize) / 2,
+                          visibility: shown, center: center)
         }
 
         if needsSnapshot, !tracking {
