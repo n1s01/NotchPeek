@@ -75,3 +75,7 @@ dist/NotchPeek.app/Contents/MacOS/NotchPeek --preview preview.png
 - После каждой пересборки macOS просит выдать Универсальный доступ заново: у локальной
   подписи нет постоянного владельца.
 - Сборка подписана локально (ad hoc), для раздачи другим нужна подпись Developer ID.
+
+## Лицензия
+
+[MIT](LICENSE)
