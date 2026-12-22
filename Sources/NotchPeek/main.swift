@@ -1,4 +1,24 @@
 import AppKit
+import ServiceManagement
+
+if let flag = CommandLine.arguments.firstIndex(of: "--login") {
+    do {
+        switch CommandLine.arguments[safe: flag + 1] {
+        case "on": try SMAppService.mainApp.register()
+        case "off": try SMAppService.mainApp.unregister()
+        default: break
+        }
+    } catch {
+        print("Launch at login: \(error.localizedDescription)")
+        exit(1)
+    }
+    switch SMAppService.mainApp.status {
+    case .enabled: print("Launch at login: on")
+    case .requiresApproval: print("Launch at login: allow it in System Settings > General > Login Items")
+    default: print("Launch at login: off")
+    }
+    exit(0)
+}
 
 if CommandLine.arguments.contains("--dump") {
     for screen in NSScreen.screens { if let l = ScreenLayout(screen: screen) { print(l) } }

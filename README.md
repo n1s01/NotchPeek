@@ -26,7 +26,13 @@ Mac на Apple Silicon, macOS 14 или новее, Xcode Command Line Tools д�
 ```
 
 Скрипт соберёт `dist/NotchPeek.app`, скопирует его в `~/Applications` и запустит.
-Автозапуск и выход — в меню иконки в строке меню. Иконку можно скрыть; чтобы
+Включить автозапуск при входе в систему:
+
+```bash
+~/Applications/NotchPeek.app/Contents/MacOS/NotchPeek --login on
+```
+
+Автозапуск и выход есть и в меню иконки в строке меню. Иконку можно скрыть; чтобы
 вернуть её, откройте NotchPeek ещё раз.
 
 ## Устройство
