@@ -1,12 +1,40 @@
 import AppKit
 
+/// Icons of one desktop, prepared for both sides of the notch in advance so
+/// that nothing has to be redrawn when they change sides mid-swipe.
+private final class Cluster {
+    var slot: Spring
+    var presence = Spring(0)
+    private let layers: [ClusterLayer]
+    private let windows: [OverlayWindow]
+
+    init(index: Int, layout: ScreenLayout, space: OverlaySpace) {
+        slot = Spring(Double(index))
+        layers = [-1, 1].map { ClusterLayer(side: $0, layout: layout) }
+        windows = layers.map {
+            OverlayWindow(layer: $0, size: ClusterLayer.size(for: layout), on: layout, space: space)
+        }
+    }
+
+    func show(apps: [pid_t]) { layers.forEach { $0.show(apps: apps) } }
+    func close() { windows.forEach { $0.close() } }
+
+    func place(distance: Double, visibility: Double, center: CGPoint, layout: ScreenLayout) {
+        let at = Placement(distance: distance, layout: layout)
+        let grow = max(0, min(1, presence.value))
+        let active = distance < 0 ? 0 : 1
+        windows[1 - active].place(center: center, scale: 1, alpha: 0)
+        windows[active].place(center: CGPoint(x: center.x + at.x, y: center.y),
+                              scale: at.scale * (0.6 + 0.4 * grow), alpha: at.alpha * grow * visibility)
+    }
+}
+
 /// Overlay for one display: follows its desktops and animates their icons.
 final class DisplayOverlay: NSObject {
     let layout: ScreenLayout
-    private let panel: NSPanel
-    private let root = CALayer()
-    private let dot = CALayer()
-    private var clusters: [SpaceID: ClusterLayer] = [:]
+    private let space: OverlaySpace
+    private var dot: OverlayWindow?
+    private var clusters: [SpaceID: Cluster] = [:]
     private var state: DisplaySpaces?
 
     private var progress = Spring(0)
@@ -23,32 +51,14 @@ final class DisplayOverlay: NSObject {
 
     init(screen: NSScreen, layout: ScreenLayout, space: OverlaySpace) {
         self.layout = layout
-        panel = NSPanel(contentRect: layout.panelFrame, styleMask: [.borderless, .nonactivatingPanel],
-                        backing: .buffered, defer: false)
+        self.space = space
         super.init()
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.ignoresMouseEvents = true
-        panel.hidesOnDeactivate = false
-        panel.isReleasedWhenClosed = false
-        panel.animationBehavior = .none
-        panel.level = .screenSaver
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-        let view = NSView(frame: CGRect(origin: .zero, size: layout.panelFrame.size))
-        view.layer = root
-        view.wantsLayer = true
-        panel.contentView = view
-        panel.setFrame(layout.panelFrame, display: true)
-        panel.orderFrontRegardless()
-        space.add(windowNumber: panel.windowNumber)
-
         if !layout.hasNotch {
-            dot.bounds = CGRect(x: 0, y: 0, width: 4, height: 4)
-            dot.cornerRadius = 2
-            dot.backgroundColor = NSColor.white.withAlphaComponent(0.7).cgColor
-            dot.position = CGPoint(x: layout.panelFrame.width / 2, y: layout.panelFrame.height / 2)
-            root.addSublayer(dot)
+            let mark = CALayer()
+            mark.frame = CGRect(x: 0, y: 0, width: 4, height: 4)
+            mark.cornerRadius = 2
+            mark.backgroundColor = NSColor.white.withAlphaComponent(0.7).cgColor
+            dot = OverlayWindow(layer: mark, size: mark.frame.size, on: layout, space: space)
         }
 
         let link = screen.displayLink(target: self, selector: #selector(frame(_:)))
@@ -61,7 +71,9 @@ final class DisplayOverlay: NSObject {
     func close() {
         link?.invalidate()
         sampler?.stop()
-        panel.close()
+        dot?.close()
+        clusters.values.forEach { $0.close() }
+        clusters = [:]
     }
 
     // MARK: State
@@ -77,12 +89,9 @@ final class DisplayOverlay: NSObject {
             anchors: Dictionary(new.spaces.compactMap { s in s.anchor.map { (s.id, $0) } }, uniquingKeysWith: { a, _ in a }),
             current: new.current))
 
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         for (index, space) in new.spaces.enumerated() {
             let cluster = clusters[space.id] ?? {
-                let made = ClusterLayer(index: index, layout: layout)
-                root.addSublayer(made)
+                let made = Cluster(index: index, layout: layout, space: self.space)
                 clusters[space.id] = made
                 return made
             }()
@@ -92,7 +101,6 @@ final class DisplayOverlay: NSObject {
         }
         let alive = Set(new.spaces.map(\.id))
         for (id, cluster) in clusters where !alive.contains(id) { cluster.presence.target = 0 }
-        CATransaction.commit()
 
         if first { progress.snap(to: Double(new.currentIndex)) }
         progress.target = Double(new.currentIndex)
@@ -152,23 +160,22 @@ final class DisplayOverlay: NSObject {
         visibility.target = layout.hasNotch || !fullScreen || tracking ? 1 : 0
         visibility.step(dt, speed: 12)
 
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        root.opacity = Float(max(0, min(1, visibility.value)))
-        let midX = layout.panelFrame.width / 2, midY = layout.panelFrame.height / 2
+        let shown = max(0, min(1, visibility.value))
+        let display = CGDisplayBounds(layout.displayID)
+        let center = CGPoint(x: layout.panelFrame.midX, y: display.minY + layout.panelFrame.height / 2)
+        dot?.place(center: center, scale: 1, alpha: shown)
         var busy = tracking || !progress.isSettled || !visibility.isSettled
         for (id, cluster) in clusters {
             cluster.slot.step(dt, speed: 14)
             cluster.presence.step(dt, speed: 14)
             if cluster.presence.target == 0, cluster.presence.isSettled {
-                cluster.removeFromSuperlayer()
+                cluster.close()
                 clusters[id] = nil
                 continue
             }
             busy = busy || !cluster.slot.isSettled || !cluster.presence.isSettled
-            cluster.place(distance: cluster.slot.value - progress.value, layout: layout, midX: midX, midY: midY)
+            cluster.place(distance: cluster.slot.value - progress.value, visibility: shown, center: center, layout: layout)
         }
-        CATransaction.commit()
 
         if needsSnapshot, !tracking {
             needsSnapshot = false

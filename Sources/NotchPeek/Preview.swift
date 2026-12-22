@@ -22,11 +22,13 @@ enum Preview {
             let root = CALayer()
             root.frame = CGRect(origin: .zero, size: size)
             for (index, space) in state.spaces.enumerated() {
-                let cluster = ClusterLayer(index: index, layout: layout)
-                cluster.presence.snap(to: 1)
+                let distance = Double(index - start) - step
+                let at = Placement(distance: distance, layout: layout)
+                let cluster = ClusterLayer(side: distance < 0 ? -1 : 1, layout: layout)
                 cluster.show(apps: space.apps)
-                cluster.place(distance: Double(index - start) - step, layout: layout,
-                              midX: size.width / 2, midY: size.height / 2)
+                cluster.position = CGPoint(x: size.width / 2 + at.x, y: size.height / 2)
+                cluster.transform = CATransform3DMakeScale(at.scale, at.scale, 1)
+                cluster.opacity = Float(at.alpha)
                 root.addSublayer(cluster)
             }
             ctx.saveGState()

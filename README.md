@@ -36,7 +36,8 @@ Mac на Apple Silicon, macOS 14 или новее, Xcode Command Line Tools д�
 | `SpaceReader.swift` | Порядок десктопов и приложения на них |
 | `SwipeSampler.swift` | Положение свайпа по сдвигу обоев, в отдельном потоке |
 | `ScreenLayout.swift` | Размеры чёлки и строки меню, взятые у самого экрана |
-| `DisplayOverlay.swift` | Окно и анимация для одного дисплея |
+| `DisplayOverlay.swift` | Анимация для одного дисплея |
+| `OverlayWindow.swift` | Окно с готовой картинкой: движется само окно, а не его содержимое, потому что во время свайпа macOS содержимое не обновляет |
 | `ClusterLayer.swift` | Иконки одного десктопа |
 
 Диагностика:

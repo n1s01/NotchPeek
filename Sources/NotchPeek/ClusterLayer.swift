@@ -1,21 +1,47 @@
 import AppKit
 
-/// Icons of a single desktop: the front app, the next one tucked behind it,
-/// and a "+N" counter for the rest.
-final class ClusterLayer: CALayer {
-    var slot: Spring
-    var presence = Spring(0)
-    private(set) var apps: [pid_t]?
+/// Where a desktop's icons are drawn, given the signed number of desktops
+/// between it and the visible one: ±1 rests beside the notch, 0 is behind it,
+/// beyond ±1 drifts outwards and dissolves.
+struct Placement: Equatable {
+    /// Offset from the screen centre.
+    let x: Double
+    let scale: Double
+    let alpha: Double
 
+    init(distance: Double, layout: ScreenLayout) {
+        let away = abs(distance)
+        if away <= 1 {
+            x = distance * Double(layout.rest)
+            scale = 0.7 + 0.3 * away
+            alpha = smoothstep(0.35, layout.hasNotch ? 0.7 : 0.95, away)
+        } else {
+            let out = min(away - 1, 1)
+            x = (distance < 0 ? -1 : 1) * (Double(layout.rest) + out * 44)
+            scale = 1 - 0.4 * out
+            alpha = 1 - smoothstep(0, 1, out)
+        }
+    }
+}
+
+/// Icons of a single desktop: the front app, the next one tucked behind it,
+/// and a "+N" counter for the rest. The stack opens away from the notch.
+final class ClusterLayer: CALayer {
+    private(set) var apps: [pid_t]?
     private let primary = CALayer()
     private let secondary = CALayer()
     private let counter = CATextLayer()
-    private let iconSize: CGFloat
 
-    init(index: Int, layout: ScreenLayout) {
-        slot = Spring(Double(index))
-        iconSize = layout.iconSize
+    static func size(for layout: ScreenLayout) -> CGSize {
+        CGSize(width: (layout.iconSize * 1.42 + 14).rounded(.up) * 2, height: layout.panelFrame.height)
+    }
+
+    /// `side` is -1 left of the notch and 1 right of it.
+    init(side: CGFloat, layout: ScreenLayout) {
         super.init()
+        let iconSize = layout.iconSize
+        frame = CGRect(origin: .zero, size: Self.size(for: layout))
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
         for icon in [secondary, primary] {
             icon.contentsScale = layout.scale
             icon.contentsGravity = .resizeAspect
@@ -27,8 +53,10 @@ final class ClusterLayer: CALayer {
             addSublayer(icon)
         }
         primary.bounds = CGRect(x: 0, y: 0, width: iconSize, height: iconSize)
+        primary.position = center
         let small = iconSize * 0.78
         secondary.bounds = CGRect(x: 0, y: 0, width: small, height: small)
+        secondary.position = CGPoint(x: center.x + side * iconSize * 0.62, y: center.y)
         secondary.opacity = 0.8
 
         counter.contentsScale = layout.scale
@@ -42,17 +70,11 @@ final class ClusterLayer: CALayer {
         counter.shadowOffset = .zero
         counter.alignmentMode = .center
         counter.bounds = CGRect(x: 0, y: 0, width: 18, height: 12)
+        counter.position = CGPoint(x: center.x + side * iconSize * 1.42, y: center.y)
         addSublayer(counter)
-        opacity = 0
     }
 
-    override init(layer: Any) {
-        let other = layer as! ClusterLayer
-        slot = other.slot
-        iconSize = other.iconSize
-        super.init(layer: layer)
-    }
-
+    override init(layer: Any) { super.init(layer: layer) }
     required init?(coder: NSCoder) { fatalError("not supported") }
 
     func show(apps new: [pid_t]) {
@@ -66,39 +88,12 @@ final class ClusterLayer: CALayer {
             }
         }
         apps = new
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         primary.contents = new.first.map(IconCache.icon) ?? IconCache.emptyDesktop
         secondary.contents = new.count > 1 ? IconCache.icon(new[1]) : nil
         counter.string = new.count > 2 ? "+\(new.count - 2)" : ""
-    }
-
-    /// Everything follows from `distance`, the signed number of desktops between
-    /// this one and the visible one: ±1 rests beside the notch, 0 is behind it,
-    /// beyond ±1 drifts outwards and dissolves.
-    func place(distance: Double, layout: ScreenLayout, midX: CGFloat, midY: CGFloat) {
-        let away = abs(distance)
-        let side = distance < 0 ? -1.0 : 1.0
-        let x: Double, scale: Double, alpha: Double
-        if away <= 1 {
-            x = distance * Double(layout.rest)
-            scale = 0.7 + 0.3 * away
-            alpha = smoothstep(0.35, layout.hasNotch ? 0.7 : 0.95, away)
-        } else {
-            let out = min(away - 1, 1)
-            x = side * (Double(layout.rest) + out * 44)
-            scale = 1 - 0.45 * out
-            alpha = 1 - smoothstep(0, 0.75, out)
-        }
-        let grow = presence.value
-        position = CGPoint(x: midX + x, y: midY)
-        opacity = Float(alpha * min(1, max(0, grow)))
-        isHidden = opacity < 0.004
-        let s = scale * (0.6 + 0.4 * grow)
-        transform = CATransform3DMakeScale(s, s, 1)
-
-        // The stack always opens away from the notch.
-        let fan = max(-1, min(1, distance))
-        secondary.position = CGPoint(x: fan * Double(iconSize) * 0.62, y: 0)
-        counter.position = CGPoint(x: fan * Double(iconSize) * 1.42, y: 0)
+        CATransaction.commit()
     }
 }
 

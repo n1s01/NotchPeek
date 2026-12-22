@@ -45,22 +45,22 @@ final class SwipeSampler {
         if stopped { return nil }
         guard let source else { return 0.05 }
 
-        var current = source.current
-        if active {
-            let all = SpaceReader.currentSpaces()
-            current = all[source.displayKey] ?? all["Main"] ?? current
+        if !active {
+            // Watch every desktop: right after a swipe the visible one may
+            // already differ from the one we were told about.
+            let moving = SpaceReader.windows(Array(source.anchors.values))
+                .contains { abs($0.bounds.minX - source.home) > 0.5 }
+            guard moving else { return 0.025 }
+            setActive(true)
         }
+        let all = SpaceReader.currentSpaces()
+        let current = all[source.displayKey] ?? all["Main"] ?? source.current
         var offset: CGFloat = 0
         if let anchor = source.anchors[current], let window = SpaceReader.windows([anchor]).first {
             offset = window.bounds.minX - source.home
         }
         lock.withLock { latest = Sample(current: current, offset: offset) }
-        if active { return 0.005 }
-        if abs(offset) > 0.5 {
-            setActive(true)
-            DispatchQueue.main.async(execute: onMotion)
-            return 0.002
-        }
-        return 0.025
+        if !active { DispatchQueue.main.async(execute: onMotion) }
+        return 0.005
     }
 }

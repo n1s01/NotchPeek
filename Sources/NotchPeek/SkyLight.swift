@@ -37,6 +37,12 @@ func CGSHideSpaces(_ cid: ConnectionID, _ spaces: CFArray)
 @_silgen_name("CGSAddWindowsToSpaces")
 func CGSAddWindowsToSpaces(_ cid: ConnectionID, _ windows: CFArray, _ spaces: CFArray)
 
+@_silgen_name("CGSSetWindowTransform") @discardableResult
+func CGSSetWindowTransform(_ cid: ConnectionID, _ window: CGWindowID, _ transform: CGAffineTransform) -> Int32
+
+@_silgen_name("CGSSetWindowAlpha") @discardableResult
+func CGSSetWindowAlpha(_ cid: ConnectionID, _ window: CGWindowID, _ alpha: Float) -> Int32
+
 /// A private space drawn above every user space. Its windows stay put while
 /// desktops slide underneath and remain visible over full-screen apps.
 final class OverlaySpace {
