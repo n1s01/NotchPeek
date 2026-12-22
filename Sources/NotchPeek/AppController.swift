@@ -10,6 +10,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let reader = DispatchQueue(label: "NotchPeek.SpaceReader", qos: .userInitiated)
     private var refreshing = false
     private var refreshAgain = false
+    private let menuBarReader = DispatchQueue(label: "NotchPeek.MenuBarReader", qos: .utility)
+    private var measuring = false
+    private let fitItem = NSMenuItem(title: "", action: #selector(allowFitting), keyEquivalent: "")
     private var statusItem: NSStatusItem?
     private let loginItem = NSMenuItem(title: "", action: #selector(toggleLogin), keyEquivalent: "")
     private let hideIconKey = "hideMenuBarIcon"
@@ -48,6 +51,21 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Menu bar items come and go without notice, so their edges are re-read
+    /// regularly, away from both drawing and desktop tracking.
+    private func measureMenuBar() {
+        guard !measuring else { return }
+        measuring = true
+        let bars = overlays.map(\.layout.bar)
+        menuBarReader.async {
+            let usage = MenuBarReader.read(bars: bars)
+            DispatchQueue.main.async {
+                self.measuring = false
+                self.overlays.forEach { $0.apply(usage) }
+            }
+        }
+    }
+
     private func finishRefresh(_ all: [String: DisplaySpaces]) {
         refreshing = false
         for overlay in overlays {
@@ -78,6 +96,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.overlays.forEach { $0.wake() }
             self?.refresh()
+            self?.measureMenuBar()
         }
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didLaunchApplicationNotification,
                      NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification,
@@ -94,7 +113,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                                object: nil, queue: .main) { [weak self] _ in self?.rebuild() }
 
         // Opening or closing a window sends no notification.
-        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() }
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+            self?.refresh()
+            self?.measureMenuBar()
+        }
         timer.tolerance = 0.4
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
@@ -116,6 +138,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         loginItem.target = self
         loginItem.menu?.removeItem(loginItem)
         menu.addItem(loginItem)
+        fitItem.title = text("Подстраиваться под строку меню", "Fit around menu bar items")
+        fitItem.toolTip = text("Нужен Универсальный доступ: только так видно, где начинаются значки",
+                               "Needs Accessibility, the only way to see where the icons begin")
+        fitItem.target = self
+        fitItem.menu?.removeItem(fitItem)
+        menu.addItem(fitItem)
         let hide = menu.addItem(withTitle: text("Скрыть эту иконку", "Hide this icon"),
                                 action: #selector(hideIcon), keyEquivalent: "")
         hide.target = self
@@ -129,6 +157,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        fitItem.state = MenuBarReader.isAllowed ? .on : .off
+    }
+
+    @objc private func allowFitting() {
+        if MenuBarReader.isAllowed {
+            // Only the user can take the permission back.
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+        } else {
+            MenuBarReader.askForAccess()
+        }
     }
 
     @objc private func toggleLogin() {

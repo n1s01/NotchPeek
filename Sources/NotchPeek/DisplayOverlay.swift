@@ -26,8 +26,8 @@ private final class Cluster {
     }
     func close() { windows.forEach { $0.close() } }
 
-    func place(distance: Double, inner: Double, visibility: Double, center: CGPoint) {
-        let at = Placement(distance: distance, inner: inner, layout: layout)
+    func place(distance: Double, inner: Double, size: Double, second: Double, visibility: Double, center: CGPoint) {
+        let at = Placement(distance: distance, inner: inner, size: size, second: second, layout: layout)
         let grow = max(0, min(1, presence.value))
         let active = distance < 0 ? 0 : 1
         windows[1 - active].place(center: center, scale: 1, alpha: 0)
@@ -46,6 +46,10 @@ final class DisplayOverlay: NSObject {
 
     private var progress = Spring(0)
     private var visibility = Spring(1)
+    private var size = Spring(1)
+    /// Whether the second step is shown, left and right.
+    private var second = [Spring(1), Spring(0)]
+    private var usage: MenuBarUsage?
     private var link: CADisplayLink?
     private var sampler: SwipeSampler?
     private var lastFrame: CFTimeInterval = 0
@@ -114,6 +118,26 @@ final class DisplayOverlay: NSObject {
         wake()
     }
 
+    func apply(_ new: MenuBarUsage?) {
+        guard new != usage else { return }
+        usage = new
+        wake()
+    }
+
+    /// Room for icons on each side when the given desktop is visible.
+    private func fits(at index: Int, in state: DisplaySpaces) -> [SideFit] {
+        // Status icons usually crowd the notch, so without knowing where they
+        // begin only the nearest desktop is safe to show there.
+        guard let usage else { return [SideFit(), SideFit(showsSecond: false)] }
+        let side = (layout.screenWidth - layout.gap) / 2
+        return [(-1, usage.menus), (1, usage.icons)].map { step, taken in
+            func extent(_ i: Int) -> Double {
+                state.spaces[safe: i].map { ClusterLayer.extent(appCount: $0.apps.count, layout: layout) } ?? 0
+            }
+            return SideFit(free: Double(side - taken), first: extent(index + step), second: extent(index + 2 * step), layout: layout)
+        }
+    }
+
     func wake() {
         guard let link, link.isPaused else { return }
         lastFrame = 0
@@ -167,11 +191,19 @@ final class DisplayOverlay: NSObject {
         visibility.target = layout.hasNotch || !fullScreen || tracking ? 1 : 0
         visibility.step(dt, speed: 12)
 
+        let fit = fits(at: Int(progress.target.rounded()), in: state)
+        size.target = min(fit[0].scale, fit[1].scale)
+        size.step(dt, speed: 14)
+        for side in 0...1 {
+            second[side].target = fit[side].showsSecond ? 1 : 0
+            second[side].step(dt, speed: 14)
+        }
+
         let shown = max(0, min(1, visibility.value))
         let display = CGDisplayBounds(layout.displayID)
         let center = CGPoint(x: layout.panelFrame.midX, y: display.minY + layout.panelFrame.height / 2)
         dot?.place(center: center, scale: 1, alpha: shown)
-        var busy = tracking || !progress.isSettled || !visibility.isSettled
+        var busy = tracking || !progress.isSettled || !visibility.isSettled || !size.isSettled || second.contains { !$0.isSettled }
         for (id, cluster) in clusters {
             cluster.slot.step(dt, speed: 14)
             cluster.presence.step(dt, speed: 14)
@@ -186,6 +218,7 @@ final class DisplayOverlay: NSObject {
             let neighbour = Int(cluster.slot.target) + (distance < 0 ? 1 : -1)
             let inner = state.spaces[safe: neighbour].flatMap { clusters[$0.id]?.extent.value }
             cluster.place(distance: distance, inner: inner ?? Double(layout.iconSize) / 2,
+                          size: size.value, second: second[distance < 0 ? 0 : 1].value,
                           visibility: shown, center: center)
         }
 

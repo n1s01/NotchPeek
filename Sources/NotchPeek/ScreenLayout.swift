@@ -9,11 +9,18 @@ struct ScreenLayout: Equatable {
     /// Width kept empty in the middle: the notch, or a small gap without one.
     let gap: CGFloat
     let iconSize: CGFloat
+    /// Space between the notch and the nearest icon.
+    let margin: CGFloat = 7
     /// Distance from the screen centre to the centre of the resting icon.
     let rest: CGFloat
     let scale: CGFloat
     let screenWidth: CGFloat
     let panelFrame: CGRect
+
+    /// The empty middle in global display coordinates.
+    var bar: MenuBarReader.Bar {
+        .init(display: CGDisplayBounds(displayID), gapStart: panelFrame.midX - gap / 2, gapEnd: panelFrame.midX + gap / 2)
+    }
 
     init?(screen: NSScreen) {
         let key = NSDeviceDescriptionKey("NSScreenNumber")
@@ -38,7 +45,7 @@ struct ScreenLayout: Equatable {
             barHeight = measured > 10 ? measured : 24
         }
         iconSize = min(24, max(16, (barHeight * 0.64).rounded()))
-        rest = gap / 2 + 7 + iconSize / 2
+        rest = gap / 2 + margin + iconSize / 2
         scale = screen.backingScaleFactor
         screenWidth = frame.width
         let width = (rest + 90) * 2

@@ -4,6 +4,9 @@ import AppKit
 /// between it and the visible one: 0 is behind the notch, ±1 rests beside it,
 /// ±2 sits further out, smaller and dimmer, and ±3 has dissolved.
 struct Placement: Equatable {
+    static let farScale = 0.8
+    static let spacing = 6.0
+
     /// Offset from the screen centre.
     let x: Double
     let scale: Double
@@ -11,19 +14,21 @@ struct Placement: Equatable {
 
     /// `inner` is how far the icons of the next desktop towards the notch reach
     /// outwards from their centre, so that the second step never overlaps them.
-    init(distance: Double, inner: Double, layout: ScreenLayout) {
+    /// `size` shrinks the whole side, and `second` (0...1) shows the second step.
+    init(distance: Double, inner: Double, size: Double = 1, second show: Double = 1, layout: ScreenLayout) {
         let away = abs(distance)
+        let rest = Double(layout.gap) / 2 + size * Double(layout.margin + layout.iconSize / 2)
         if away <= 1 {
-            x = distance * Double(layout.rest)
-            scale = 0.7 + 0.3 * away
+            x = distance * rest
+            scale = size * (0.7 + 0.3 * away)
             alpha = smoothstep(0.35, layout.hasNotch ? 0.7 : 0.95, away)
         } else {
             let second = min(away - 1, 1), out = max(0, min(away - 2, 1))
-            let far = 0.8
-            let spacing = inner + 6 + Double(layout.iconSize) * far / 2
-            x = (distance < 0 ? -1 : 1) * (Double(layout.rest) + second * spacing + out * 28)
-            scale = 1 - (1 - far) * second - 0.3 * out
-            alpha = (1 - 0.4 * second) * (1 - smoothstep(0, 1, out))
+            let far = Self.farScale
+            let step = size * (inner + Self.spacing + Double(layout.iconSize) * far / 2)
+            x = (distance < 0 ? -1 : 1) * (rest + second * step + out * 28)
+            scale = size * (1 - (1 - far) * second - 0.3 * out)
+            alpha = (1 - 0.4 * second) * (1 - second * (1 - show)) * (1 - smoothstep(0, 1, out))
         }
     }
 }
