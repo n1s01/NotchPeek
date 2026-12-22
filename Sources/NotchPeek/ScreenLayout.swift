@@ -44,7 +44,8 @@ struct ScreenLayout: Equatable {
             let measured = frame.maxY - screen.visibleFrame.maxY
             barHeight = measured > 10 ? measured : 24
         }
-        iconSize = min(24, max(16, (barHeight * 0.64).rounded()))
+        let normal = min(24, max(16, barHeight * 0.64))
+        iconSize = min(barHeight - 4, normal * Settings.iconSize.factor).rounded()
         rest = gap / 2 + margin + iconSize / 2
         scale = screen.backingScaleFactor
         screenWidth = frame.width

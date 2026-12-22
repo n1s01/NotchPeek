@@ -15,12 +15,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let fitItem = NSMenuItem(title: "", action: #selector(allowFitting), keyEquivalent: "")
     private var statusItem: NSStatusItem?
     private let loginItem = NSMenuItem(title: "", action: #selector(toggleLogin), keyEquivalent: "")
-    private let hideIconKey = "hideMenuBarIcon"
+    private let secondItem = NSMenuItem(title: "", action: #selector(toggleSecondStep), keyEquivalent: "")
+    private var sizeItems: [NSMenuItem] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         rebuild()
         observe()
-        if !UserDefaults.standard.bool(forKey: hideIconKey) { showStatusItem() }
+        showStatusItem()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -28,10 +29,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         space.destroy()
     }
 
-    /// Launching the app again brings a hidden menu bar icon back.
+    /// Opening the app again shows its settings.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        UserDefaults.standard.set(false, forKey: hideIconKey)
-        showStatusItem()
+        statusItem?.button?.performClick(nil)
         return false
     }
 
@@ -129,34 +129,53 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func showStatusItem() {
-        guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "rectangle.split.3x1", accessibilityDescription: "NotchPeek")
+        item.isVisible = true
+        item.menu = makeMenu()
+        statusItem = item
+    }
+
+    private func makeMenu() -> NSMenu {
         let menu = NSMenu()
         menu.delegate = self
-        loginItem.title = text("Запускать при входе", "Launch at login")
-        loginItem.target = self
-        loginItem.menu?.removeItem(loginItem)
-        menu.addItem(loginItem)
+
+        secondItem.title = text("Показывать два шага", "Show two steps")
+        secondItem.target = self
+        menu.addItem(secondItem)
+
+        let sizes = NSMenu()
+        for (size, title) in [(Settings.IconSize.small, text("Маленькие", "Small")),
+                              (.normal, text("Обычные", "Normal")), (.large, text("Крупные", "Large"))] {
+            let choice = NSMenuItem(title: title, action: #selector(chooseSize(_:)), keyEquivalent: "")
+            choice.target = self
+            choice.tag = size.rawValue
+            sizes.addItem(choice)
+            sizeItems.append(choice)
+        }
+        let sizeItem = NSMenuItem(title: text("Размер иконок", "Icon size"), action: nil, keyEquivalent: "")
+        sizeItem.submenu = sizes
+        menu.addItem(sizeItem)
+
         fitItem.title = text("Подстраиваться под строку меню", "Fit around menu bar items")
         fitItem.toolTip = text("Нужен Универсальный доступ: только так видно, где начинаются значки",
                                "Needs Accessibility, the only way to see where the icons begin")
         fitItem.target = self
-        fitItem.menu?.removeItem(fitItem)
         menu.addItem(fitItem)
-        let hide = menu.addItem(withTitle: text("Скрыть эту иконку", "Hide this icon"),
-                                action: #selector(hideIcon), keyEquivalent: "")
-        hide.target = self
-        hide.toolTip = text("Чтобы вернуть, откройте NotchPeek ещё раз", "Open NotchPeek again to bring it back")
+
         menu.addItem(.separator())
+        loginItem.title = text("Запускать при входе", "Launch at login")
+        loginItem.target = self
+        menu.addItem(loginItem)
         menu.addItem(withTitle: text("Выйти из NotchPeek", "Quit NotchPeek"),
                      action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        item.menu = menu
-        statusItem = item
+        return menu
     }
 
     func menuWillOpen(_ menu: NSMenu) {
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        secondItem.state = Settings.showsSecondStep ? .on : .off
+        sizeItems.forEach { $0.state = $0.tag == Settings.iconSize.rawValue ? .on : .off }
         fitItem.state = MenuBarReader.isAllowed ? .on : .off
     }
 
@@ -179,9 +198,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc private func hideIcon() {
-        UserDefaults.standard.set(true, forKey: hideIconKey)
-        if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
-        statusItem = nil
+    @objc private func toggleSecondStep() {
+        Settings.showsSecondStep.toggle()
+        overlays.forEach { $0.wake() }
+    }
+
+    @objc private func chooseSize(_ sender: NSMenuItem) {
+        guard let size = Settings.IconSize(rawValue: sender.tag) else { return }
+        Settings.iconSize = size
+        rebuild()
+        measureMenuBar()
     }
 }

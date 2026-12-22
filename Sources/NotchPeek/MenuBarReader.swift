@@ -82,7 +82,7 @@ struct SideFit: Equatable {
         let usable = free - 4
         let one = Double(layout.margin) + Double(layout.iconSize) / 2 + first
         let two = one + Placement.spacing + Double(layout.iconSize) * Placement.farScale / 2 + second * Placement.farScale
-        if usable >= two * 0.6 {
+        if Settings.showsSecondStep, usable >= two * 0.6 {
             scale = min(1, usable / two)
         } else {
             showsSecond = false

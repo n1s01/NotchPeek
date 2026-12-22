@@ -128,7 +128,9 @@ final class DisplayOverlay: NSObject {
     private func fits(at index: Int, in state: DisplaySpaces) -> [SideFit] {
         // Status icons usually crowd the notch, so without knowing where they
         // begin only the nearest desktop is safe to show there.
-        guard let usage else { return [SideFit(), SideFit(showsSecond: false)] }
+        guard let usage else {
+            return [SideFit(showsSecond: Settings.showsSecondStep), SideFit(showsSecond: false)]
+        }
         let side = (layout.screenWidth - layout.gap) / 2
         return [(-1, usage.menus), (1, usage.icons)].map { step, taken in
             func extent(_ i: Int) -> Double {
