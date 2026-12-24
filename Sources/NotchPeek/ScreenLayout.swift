@@ -20,7 +20,7 @@ struct ScreenLayout: Equatable {
 
     /// The empty middle in global display coordinates.
     var bar: MenuBarReader.Bar {
-        .init(display: CGDisplayBounds(displayID), gapStart: panelFrame.midX - gap / 2, gapEnd: panelFrame.midX + gap / 2)
+        .init(id: displayID, display: CGDisplayBounds(displayID), gapStart: panelFrame.midX - gap / 2, gapEnd: panelFrame.midX + gap / 2)
     }
 
     /// Clickable area: the empty middle and some room on each side of it.

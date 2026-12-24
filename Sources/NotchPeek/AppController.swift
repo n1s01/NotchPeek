@@ -12,6 +12,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var refreshAgain = false
     private let menuBarReader = DispatchQueue(label: "NotchPeek.MenuBarReader", qos: .utility)
     private var measuring = false
+    private var measureAgain = false
+    private var clicks: Any?
     private let fitItem = NSMenuItem(title: "", action: #selector(allowFitting), keyEquivalent: "")
     private var statusItem: NSStatusItem?
     private let loginItem = NSMenuItem(title: "", action: #selector(toggleLogin), keyEquivalent: "")
@@ -23,6 +25,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         rebuild()
         observe()
         showStatusItem()
+        watchMenuBar()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -55,14 +58,48 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Menu bar items come and go without notice, so their edges are re-read
     /// regularly, away from both drawing and desktop tracking.
     private func measureMenuBar() {
-        guard !measuring else { return }
+        guard !measuring else { measureAgain = true; return }
         measuring = true
-        let bars = overlays.map(\.layout.bar)
+        let bars = overlays.map(\.layout.bar), own = ownIcon
         menuBarReader.async {
-            let usage = MenuBarReader.read(bars: bars)
+            let usage = MenuBarReader.read(bars: bars, own: own)
             DispatchQueue.main.async {
                 self.measuring = false
                 self.overlays.forEach { $0.apply(usage) }
+                if self.measureAgain {
+                    self.measureAgain = false
+                    self.measureMenuBar()
+                }
+            }
+        }
+    }
+
+    /// Our own icon in global display coordinates. It may be moved to the left
+    /// of the notch like any other, and seeing that needs no permission.
+    private var ownIcon: CGRect? {
+        guard let window = statusItem?.button?.window, window.occlusionState.contains(.visible),
+              let main = NSScreen.screens.first else { return nil }
+        let frame = window.frame
+        return CGRect(x: frame.minX, y: main.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
+    }
+
+    /// Hidden status icons are revealed by a click, and must not wait for the
+    /// next regular reading to get their place.
+    private func watchMenuBar() {
+        clicks = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
+            let mouse = NSEvent.mouseLocation
+            guard let self, overlays.contains(where: {
+                let bar = $0.layout.panelFrame, screen = $0.layout.screenFrame
+                return mouse.y >= bar.minY && mouse.y <= screen.maxY && mouse.x >= screen.minX && mouse.x <= screen.maxX
+            }) else { return }
+            for delay in [0.05, 0.3] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self.measureMenuBar() }
+            }
+        }
+        for name in [NSWindow.didMoveNotification, NSWindow.didChangeOcclusionStateNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                guard let self, let window = note.object as? NSWindow, window === statusItem?.button?.window else { return }
+                measureMenuBar()
             }
         }
     }

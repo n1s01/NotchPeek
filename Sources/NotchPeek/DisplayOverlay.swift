@@ -48,9 +48,11 @@ final class DisplayOverlay: NSObject {
     private var progress = Spring(0)
     private var visibility = Spring(1)
     private var size = Spring(1)
+    /// Whether any icons are shown, left and right.
+    private var first = [Spring(1), Spring(1)]
     /// Whether the second step is shown, left and right.
     private var second = [Spring(1), Spring(0)]
-    private var usage: MenuBarUsage?
+    private var usage = MenuBarUsage()
     private var link: CADisplayLink?
     private var sampler: SwipeSampler?
     private var lastFrame: CFTimeInterval = 0
@@ -123,21 +125,26 @@ final class DisplayOverlay: NSObject {
         wake()
     }
 
-    func apply(_ new: MenuBarUsage?) {
+    func apply(_ new: MenuBarUsage) {
         guard new != usage else { return }
         usage = new
         wake()
     }
 
+    /// How much of each side the menu bar takes, counted from the display's
+    /// edge, or nil when that is unknown.
+    private var taken: [CGFloat?] {
+        let side = (layout.screenWidth - layout.gap) / 2
+        return [usage.spilled.contains(layout.displayID) ? side : usage.menus, usage.icons]
+    }
+
     /// Room for icons on each side when the given desktop is visible.
     private func fits(at index: Int, in state: DisplaySpaces) -> [SideFit] {
-        // Status icons usually crowd the notch, so without knowing where they
-        // begin only the nearest desktop is safe to show there.
-        guard let usage else {
-            return [SideFit(showsSecond: Settings.showsSecondStep), SideFit(showsSecond: false)]
-        }
         let side = (layout.screenWidth - layout.gap) / 2
-        return [(-1, usage.menus), (1, usage.icons)].map { step, taken in
+        return zip([-1, 1], taken).map { step, taken in
+            // Status icons usually crowd the notch, so without knowing where they
+            // begin only the nearest desktop is safe to show there.
+            guard let taken else { return SideFit(showsSecond: step < 0 && Settings.showsSecondStep) }
             func extent(_ i: Int) -> Double {
                 state.spaces[safe: i].map { ClusterLayer.extent(appCount: $0.apps.count, layout: layout) } ?? 0
             }
@@ -156,11 +163,11 @@ final class DisplayOverlay: NSObject {
 
     /// The nearest icons can be clicked together with the notch, but only when
     /// it is known that no menu or status icon is hiding under them.
-    private func updateReach(in state: DisplaySpaces, enabled: Bool) {
+    private func updateReach(in state: DisplaySpaces, fit: [SideFit], enabled: Bool) {
         let index = Int(progress.target.rounded())
         let side = (layout.screenWidth - layout.gap) / 2
-        let reach = [(-1, usage?.menus), (1, usage?.icons)].map { step, taken -> CGFloat in
-            guard let taken, state.spaces.indices.contains(index + step) else { return 0 }
+        let reach = zip([-1, 1], zip(taken, fit)).map { step, room -> CGFloat in
+            guard let taken = room.0, usage.menus != nil, room.1.showsFirst, state.spaces.indices.contains(index + step) else { return 0 }
             return max(0, min(side - taken - 2, layout.margin + layout.iconSize + 4))
         }
         drop.reach(left: reach[0], right: reach[1], enabled: enabled)
@@ -215,17 +222,19 @@ final class DisplayOverlay: NSObject {
         size.target = min(fit[0].scale, fit[1].scale)
         size.step(dt, speed: 14)
         for side in 0...1 {
+            first[side].target = fit[side].showsFirst ? 1 : 0
+            first[side].step(dt, speed: 18)
             second[side].target = fit[side].showsSecond ? 1 : 0
             second[side].step(dt, speed: 14)
         }
 
-        updateReach(in: state, enabled: layout.hasNotch || !fullScreen)
+        updateReach(in: state, fit: fit, enabled: layout.hasNotch || !fullScreen)
 
         let shown = max(0, min(1, visibility.value))
         let display = CGDisplayBounds(layout.displayID)
         let center = CGPoint(x: layout.panelFrame.midX, y: display.minY + layout.panelFrame.height / 2)
         dot?.place(center: center, scale: 1, alpha: shown)
-        var busy = tracking || !progress.isSettled || !visibility.isSettled || !size.isSettled || second.contains { !$0.isSettled }
+        var busy = tracking || !progress.isSettled || !visibility.isSettled || !size.isSettled || (first + second).contains { !$0.isSettled }
         for (id, cluster) in clusters {
             cluster.slot.step(dt, speed: 14)
             cluster.presence.step(dt, speed: 14)
@@ -239,9 +248,10 @@ final class DisplayOverlay: NSObject {
             let distance = cluster.slot.value - progress.value
             let neighbour = Int(cluster.slot.target) + (distance < 0 ? 1 : -1)
             let inner = state.spaces[safe: neighbour].flatMap { clusters[$0.id]?.extent.value }
+            let side = distance < 0 ? 0 : 1
             cluster.place(distance: distance, inner: inner ?? Double(layout.iconSize) / 2,
-                          size: size.value, second: second[distance < 0 ? 0 : 1].value,
-                          visibility: shown, center: center)
+                          size: size.value, second: second[side].value,
+                          visibility: shown * max(0, min(1, first[side].value)), center: center)
         }
 
         if needsSnapshot, !tracking {

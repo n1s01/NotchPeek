@@ -1,0 +1,76 @@
+# Builds the app on every push and publishes a release when VERSION is new.
+# The rules are in CLAUDE.md.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      PUBLISHES: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the version
+        id: version
+        run: |
+          state="$(scripts/check-version.sh)"
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          echo "Version $(cat VERSION): $state"
+
+      - name: Load the signing certificate
+        if: env.PUBLISHES == 'true'
+        env:
+          SIGNING_P12: ${{ secrets.SIGNING_P12 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$SIGNING_P12" | base64 --decode > "$RUNNER_TEMP/id.p12"
+          security import "$RUNNER_TEMP/id.p12" -k "$keychain" -P "$SIGNING_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/id.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+
+      - name: Build
+        run: scripts/build.sh
+
+      # Another certificate would make every user grant Accessibility again.
+      - name: Check the signature
+        if: env.PUBLISHES == 'true'
+        run: |
+          codesign --verify --strict dist/NotchPeek.app
+          codesign -d -r- dist/NotchPeek.app 2>&1 | grep -i 'H"e3661c80a2bcf11474e69d35ac95a43887c5b12b"'
+
+      - name: Pack
+        run: ditto -c -k --keepParent dist/NotchPeek.app NotchPeek.zip
+
+      - name: Publish
+        if: env.PUBLISHES == 'true' && steps.version.outputs.state == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(cat VERSION)"
+          scripts/release-notes.sh > "$RUNNER_TEMP/notes.md"
+          gh release create "v$version" NotchPeek.zip --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "NotchPeek $version" --notes-file "$RUNNER_TEMP/notes.md"
