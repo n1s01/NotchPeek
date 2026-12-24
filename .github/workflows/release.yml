@@ -18,7 +18,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    # Builds for Apple Silicon all the same; GitHub often has no free arm64 Macs.
+    runs-on: macos-26-intel
     timeout-minutes: 20
     permissions:
       contents: write
@@ -55,7 +56,9 @@ jobs:
           security list-keychains -d user -s "$keychain" login.keychain-db
 
       - name: Build
-        run: scripts/build.sh
+        run: |
+          scripts/build.sh
+          test "$(lipo -archs dist/NotchPeek.app/Contents/MacOS/NotchPeek)" = arm64
 
       # install.sh refuses builds signed with another certificate.
       - name: Check the signature
