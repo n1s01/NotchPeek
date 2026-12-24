@@ -81,7 +81,7 @@ private let hover = Film(
         let shown = min(ramp(time, 1.2, 1.28), 1 - ramp(time, 3.1, 3.25))
         let open = time > 1.85
         menu(ctx, at: menuOrigin, width: 290, rows: [
-            Row(tr("Открывать каплю", "Open the drop"), arrow: true, lit: open), Row(tr("Показывать два шага", "Show two steps"), check: true), Row(tr("Размер иконок", "Icon size"), arrow: true),
+            Row(tr("Открывать каплю", "Open the drop"), arrow: true, lit: open), Row(tr("Показывать два шага", "Show two steps"), check: true), Row(tr("Иконки в полном экране", "Icons in full screen"), arrow: true), Row(tr("Размер иконок", "Icon size"), arrow: true),
             Row(tr("Подстраиваться под меню приложений", "Fit around app menus")), nil, Row(tr("Запускать при входе", "Launch at login"), check: true), Row(tr("Выйти из NotchPeek", "Quit NotchPeek")),
         ], alpha: shown)
         let picked = time > 3.0

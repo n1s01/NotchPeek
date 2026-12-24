@@ -20,6 +20,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let secondItem = NSMenuItem(title: "", action: #selector(toggleSecondStep), keyEquivalent: "")
     private var sizeItems: [NSMenuItem] = []
     private var triggerItems: [NSMenuItem] = []
+    private var fullScreenItems: [NSMenuItem] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         rebuild()
@@ -126,6 +127,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in self?.rebuild() }
 
+        // The macOS setting for the menu bar in full screen has changed.
+        DistributedNotificationCenter.default().addObserver(
+            forName: .init("AppleInterfaceFullScreenMenuBarVisibilityChangedNotification"), object: nil, queue: .main
+        ) { [weak self] _ in self?.overlays.forEach { $0.wake() } }
+
         // Opening or closing a window sends no notification.
         let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
             self?.refresh()
@@ -171,6 +177,22 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         secondItem.target = self
         menu.addItem(secondItem)
 
+        let modes = NSMenu()
+        for (mode, title) in [(Settings.FullScreen.likeMenuBar, text("Как строка меню macOS", "Same as the menu bar")),
+                              (.always, text("Показывать всегда", "Always show")),
+                              (.whileSwitching, text("Только при переключении", "Only while switching"))] {
+            let choice = NSMenuItem(title: title, action: #selector(chooseFullScreen(_:)), keyEquivalent: "")
+            choice.target = self
+            choice.tag = mode.rawValue
+            modes.addItem(choice)
+            fullScreenItems.append(choice)
+        }
+        fullScreenItems[0].toolTip = text("Системные настройки → «Строка меню» → «Автоматически скрывать и показывать строку меню»",
+                                          "System Settings → Menu Bar → “Automatically hide and show the menu bar”")
+        let modeItem = NSMenuItem(title: text("Иконки в полном экране", "Icons in full screen"), action: nil, keyEquivalent: "")
+        modeItem.submenu = modes
+        menu.addItem(modeItem)
+
         let sizes = NSMenu()
         for (size, title) in [(Settings.IconSize.small, text("Маленькие", "Small")),
                               (.normal, text("Обычные", "Normal")), (.large, text("Крупные", "Large"))] {
@@ -205,6 +227,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         secondItem.state = Settings.showsSecondStep ? .on : .off
         sizeItems.forEach { $0.state = $0.tag == Settings.iconSize.rawValue ? .on : .off }
         triggerItems.forEach { $0.state = $0.tag == Settings.trigger.rawValue ? .on : .off }
+        fullScreenItems.forEach { $0.state = $0.tag == Settings.fullScreen.rawValue ? .on : .off }
         fitItem.state = MenuBarReader.isAllowed ? .on : .off
     }
 
@@ -234,6 +257,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func chooseTrigger(_ sender: NSMenuItem) {
         if let trigger = Settings.Trigger(rawValue: sender.tag) { Settings.trigger = trigger }
+    }
+
+    @objc private func chooseFullScreen(_ sender: NSMenuItem) {
+        if let mode = Settings.FullScreen(rawValue: sender.tag) { Settings.fullScreen = mode }
+        overlays.forEach { $0.wake() }
     }
 
     @objc private func chooseSize(_ sender: NSMenuItem) {

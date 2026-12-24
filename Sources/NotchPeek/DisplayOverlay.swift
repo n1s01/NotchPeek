@@ -59,6 +59,11 @@ final class DisplayOverlay: NSObject {
     private var lastMotion: CFTimeInterval = 0
     private var tracking = false
     private var needsSnapshot = false
+    /// After a switch the icons stay a little longer, to be read.
+    private var lingersUntil: CFTimeInterval = 0
+    /// The pointer is at the top of the screen, where it brings out the menu bar.
+    private var pointerAtTop = false
+    private var pointerTimer: Timer?
 
     /// macOS leaves this much space between desktops while sliding.
     private var pitch: CGFloat { layout.screenWidth + 64 }
@@ -87,6 +92,7 @@ final class DisplayOverlay: NSObject {
     func close() {
         link?.invalidate()
         sampler?.stop()
+        watchPointer(false)
         dot?.close()
         drop.dispose()
         clusters.values.forEach { $0.close() }
@@ -163,14 +169,44 @@ final class DisplayOverlay: NSObject {
 
     /// The nearest icons can be clicked together with the notch, but only when
     /// it is known that no menu or status icon is hiding under them.
-    private func updateReach(in state: DisplaySpaces, fit: [SideFit], enabled: Bool) {
+    private func updateReach(in state: DisplaySpaces, fit: [SideFit], iconsShown: Bool) {
         let index = Int(progress.target.rounded())
         let side = (layout.screenWidth - layout.gap) / 2
         let reach = zip([-1, 1], zip(taken, fit)).map { step, room -> CGFloat in
-            guard let taken = room.0, room.1.showsFirst, state.spaces.indices.contains(index + step) else { return 0 }
+            guard iconsShown, let taken = room.0, room.1.showsFirst, state.spaces.indices.contains(index + step) else { return 0 }
             return max(0, min(side - taken - 2, layout.margin + layout.iconSize + 4))
         }
-        drop.reach(left: reach[0], right: reach[1], enabled: enabled)
+        // Without a notch nothing marks the clickable place once the icons are gone.
+        drop.reach(left: reach[0], right: reach[1], enabled: layout.hasNotch || iconsShown)
+    }
+
+    // MARK: Full screen
+
+    /// The hidden menu bar comes out when the pointer touches the top edge and
+    /// stays while the pointer is on it. macOS doesn't tell other apps about
+    /// that, so the pointer is watched, only while icons are hidden this way.
+    private func watchPointer(_ needed: Bool) {
+        guard needed else {
+            pointerTimer?.invalidate()
+            pointerTimer = nil
+            pointerAtTop = false
+            return
+        }
+        guard pointerTimer == nil else { return }
+        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.checkPointer() }
+        timer.tolerance = 0.03
+        RunLoop.main.add(timer, forMode: .common)
+        pointerTimer = timer
+    }
+
+    private func checkPointer() {
+        guard !drop.isOpen else { return }
+        let at = NSEvent.mouseLocation, screen = layout.screenFrame
+        let depth = pointerAtTop ? layout.panelFrame.height : 2
+        let isAtTop = at.x >= screen.minX && at.x <= screen.maxX && at.y >= screen.maxY - depth && at.y <= screen.maxY + 1
+        guard isAtTop != pointerAtTop else { return }
+        pointerAtTop = isAtTop
+        wake()
     }
 
     // MARK: Animation
@@ -206,17 +242,22 @@ final class DisplayOverlay: NSObject {
         track(now: now)
         guard let state else { return }
 
+        let switching = tracking || !progress.isSettled
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             progress.snap(to: progress.target.rounded())
         } else {
             progress.step(dt, speed: tracking ? 150 : 18)
         }
 
-        // Without a notch the strip would cover full-screen content, so there it
-        // only appears while swiping. The open drop flows right over it.
+        if switching { lingersUntil = now + 0.8 }
         let fullScreen = state.spaces[safe: Int(progress.target.rounded())]?.isFullScreen ?? false
-        visibility.target = layout.hasNotch || ((!fullScreen || tracking) && !drop.isOpen) ? 1 : 0
-        visibility.step(dt, speed: 12)
+        let hides = fullScreen && !Settings.staysInFullScreen
+        watchPointer(hides)
+        let resting = !hides || pointerAtTop
+        let lingers = hides && now < lingersUntil
+        // Without a notch the open drop flows right over the icons.
+        visibility.target = (resting || lingers) && (layout.hasNotch || !drop.isOpen) ? 1 : 0
+        visibility.step(dt, speed: visibility.target == 1 ? 24 : 12)
 
         let fit = fits(at: Int(progress.target.rounded()), in: state)
         size.target = min(fit[0].scale, fit[1].scale)
@@ -228,13 +269,13 @@ final class DisplayOverlay: NSObject {
             second[side].step(dt, speed: 14)
         }
 
-        updateReach(in: state, fit: fit, enabled: layout.hasNotch || !fullScreen)
+        updateReach(in: state, fit: fit, iconsShown: resting)
 
         let shown = max(0, min(1, visibility.value))
         let display = CGDisplayBounds(layout.displayID)
         let center = CGPoint(x: layout.panelFrame.midX, y: display.minY + layout.panelFrame.height / 2)
         dot?.place(center: center, scale: 1, alpha: shown)
-        var busy = tracking || !progress.isSettled || !visibility.isSettled || !size.isSettled || (first + second).contains { !$0.isSettled }
+        var busy = switching || lingers || !visibility.isSettled || !size.isSettled || (first + second).contains { !$0.isSettled }
         for (id, cluster) in clusters {
             cluster.slot.step(dt, speed: 14)
             cluster.presence.step(dt, speed: 14)

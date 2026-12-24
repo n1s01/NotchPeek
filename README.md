@@ -58,6 +58,10 @@ desktop after it. They follow your fingers as you swipe.
 
 When there is no room beside the notch, they make way for your menu bar icons and hide.
 
+In full screen they do what your menu bar does. If it hides, so do they, and come back while
+you switch desktops or when the pointer touches the top of the screen. You can change that
+in the settings.
+
 ### Switch desktops
 
 Click the notch, and a drop with all your desktops flows out of it. Click an icon to go
@@ -76,6 +80,7 @@ Click the NotchPeek icon in the menu bar. If you can't see it, open the app agai
 | --- | --- |
 | Open the drop | On click or on hover |
 | Show two steps | A second, farther icon on each side |
+| Icons in full screen | Same as the menu bar, always, or only while switching |
 | Icon size | Small, normal or large |
 | Fit around app menus | Hides the icons on the left when a long menu reaches them. Needs permission to control your whole Mac; everything else works without it |
 | Launch at login | Opens NotchPeek together with your Mac |
@@ -86,8 +91,7 @@ Click the NotchPeek icon in the menu bar. If you can't see it, open the app agai
 “Automatically rearrange Spaces based on most recent use” in System Settings → Desktop &
 Dock.
 
-**My screen has no notch.** The icons stand around a dot in the middle of the menu bar. In
-full screen they only appear while you swipe.
+**My screen has no notch.** The icons stand around a dot in the middle of the menu bar.
 
 **It stopped working after a macOS update.** NotchPeek relies on private parts of macOS that
 a big update can change. Install the latest version, and if that doesn't help,

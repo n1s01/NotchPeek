@@ -2,6 +2,13 @@
 
 [Русская версия](CHANGELOG.ru.md)
 
+## 0.3.0
+
+- New setting “Icons in full screen”: same as the menu bar, always, or only while switching.
+- By default the icons now follow your Mac's menu bar. If it hides in full screen, so do
+  they, and come back while you switch desktops or when the pointer touches the top of the
+  screen. To keep them visible as before, choose “Always show”.
+
 ## 0.2.0
 
 - Click the notch or rest the pointer on it, and a drop with icons of all your desktops
