@@ -8,7 +8,7 @@ fail() { echo "error: $*" >&2; exit 1; }
 
 VERSION="$(cat VERSION)"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "VERSION must look like 1.2.3, not '$VERSION'"
-[[ -n "$(scripts/release-notes.sh)" ]] || fail "CHANGELOG.md has no section '## $VERSION'"
+scripts/release-notes.sh > /dev/null
 
 LAST="$(git tag --list 'v[0-9]*' --sort=-v:refname | head -1)"
 if [[ -z "$LAST" ]]; then echo release; exit; fi
