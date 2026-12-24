@@ -103,7 +103,7 @@ let desktops: [Desktop] = [
 ]
 
 /// One desktop, wallpaper and window, as a picture.
-func picture(of desktop: Desktop, size: CGSize, scale: CGFloat) -> CGImage {
+func picture(of desktop: Desktop, size: CGSize, scale: CGFloat, hasWindow: Bool = true) -> CGImage {
     let ctx = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
                         space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     ctx.translateBy(x: 0, y: size.height * scale)
@@ -127,6 +127,7 @@ func picture(of desktop: Desktop, size: CGSize, scale: CGFloat) -> CGImage {
     }
     fill(ctx, CGRect(x: 0, y: 0, width: all.width, height: 32), rgb(0x000000, 0.12))
 
+    guard hasWindow else { return ctx.makeImage()! }
     let shape = CGPath(roundedRect: desktop.window, cornerWidth: 14, cornerHeight: 14, transform: nil)
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: -22 * scale), blur: 60 * scale, color: rgb(0, 0.45))

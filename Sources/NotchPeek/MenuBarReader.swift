@@ -8,14 +8,13 @@ struct MenuBarUsage: Equatable {
     var menus: CGFloat?
     /// From the right edge to the start of the status icons, if known.
     var icons: CGFloat?
-    /// Displays where status icons that found no room on the right are shown on
-    /// the left. macOS fills that side starting from the notch, so a single one
-    /// means that nothing else fits there.
-    var spilled: Set<CGDirectDisplayID> = []
+    /// The display where status icons also stand left of the notch. macOS puts
+    /// them there, starting from the notch, once the right side is full.
+    var crowded: CGDirectDisplayID?
 }
 
-/// Finds out where menus end and status icons begin. macOS only tells this to
-/// apps allowed to use Accessibility; without it only our own icon is known.
+/// Finds out where menus end and status icons begin. Menus are only shown to
+/// apps allowed to control the Mac, so without that their end is unknown.
 enum MenuBarReader {
     struct Bar {
         let id: CGDirectDisplayID
@@ -24,6 +23,9 @@ enum MenuBarReader {
         let gapEnd: CGFloat
     }
 
+    /// Width of the button that reveals hidden status icons.
+    private static let button: CGFloat = 22
+
     static var isAllowed: Bool { AXIsProcessTrusted() }
 
     static func askForAccess() {
@@ -31,48 +33,25 @@ enum MenuBarReader {
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
     }
 
-    /// `own` is the frame of our own status icon while it is visible.
-    static func read(bars: [Bar], own: CGRect?) -> MenuBarUsage {
+    static func read(bars: [Bar], probe: IconProbe.Reading?) -> MenuBarUsage {
         var usage = MenuBarUsage()
-        if let own { note(spilled: own, bars: bars, in: &usage) }
-        guard isAllowed else { return usage }
-        var icons: CGFloat = 0, menus: CGFloat = 0
-        for app in owners {
-            for frame in items(of: app.processIdentifier, in: "AXExtrasMenuBar") {
-                note(spilled: frame, bars: bars, in: &usage)
-                // Icons that are not shown are parked behind the notch, off-screen
-                // or under the button that reveals them.
-                guard let bar = bars.first(where: { contains($0, frame) }), frame.minX >= bar.gapEnd - 1 else { continue }
-                icons = max(icons, bar.display.maxX - frame.minX)
+        if let probe, let bar = bars.first(where: { contains($0, probe.frame) }) {
+            if probe.isShown, probe.frame.maxX <= bar.gapStart + 1 {
+                usage.crowded = bar.id
+            } else {
+                // The probe itself is invisible, so its place is free.
+                usage.icons = bar.display.maxX - probe.frame.maxX + (probe.isShown ? 0 : button)
             }
         }
-        if let front = NSWorkspace.shared.menuBarOwningApplication {
+        if isAllowed, let front = NSWorkspace.shared.menuBarOwningApplication {
+            var menus: CGFloat = 0
             for frame in items(of: front.processIdentifier, in: kAXMenuBarAttribute) {
                 guard let bar = bars.first(where: { contains($0, frame) }), frame.maxX <= bar.gapStart + 1 else { continue }
                 menus = max(menus, frame.maxX - bar.display.minX)
             }
+            usage.menus = menus
         }
-        usage.icons = icons
-        usage.menus = menus
         return usage
-    }
-
-    private static func note(spilled frame: CGRect, bars: [Bar], in usage: inout MenuBarUsage) {
-        guard let bar = bars.first(where: { contains($0, frame) }), frame.maxX <= bar.gapStart + 1 else { return }
-        usage.spilled.insert(bar.id)
-    }
-
-    /// Everything found in the menu bar, for diagnostics.
-    static func dump() -> [String] {
-        guard isAllowed else { return ["menu bar: Accessibility is off"] }
-        return owners.flatMap { app in
-            items(of: app.processIdentifier, in: "AXExtrasMenuBar").map { "menu bar: \(app.localizedName ?? "?") \($0)" }
-        }
-    }
-
-    /// Apps without any interface can't have a status icon.
-    private static var owners: [NSRunningApplication] {
-        NSWorkspace.shared.runningApplications.filter { $0.processIdentifier > 0 && $0.activationPolicy != .prohibited }
     }
 
     private static func contains(_ bar: Bar, _ frame: CGRect) -> Bool {

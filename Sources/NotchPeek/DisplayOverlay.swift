@@ -135,7 +135,7 @@ final class DisplayOverlay: NSObject {
     /// edge, or nil when that is unknown.
     private var taken: [CGFloat?] {
         let side = (layout.screenWidth - layout.gap) / 2
-        return [usage.spilled.contains(layout.displayID) ? side : usage.menus, usage.icons]
+        return usage.crowded == layout.displayID ? [side, side] : [usage.menus, usage.icons]
     }
 
     /// Room for icons on each side when the given desktop is visible.
@@ -167,7 +167,7 @@ final class DisplayOverlay: NSObject {
         let index = Int(progress.target.rounded())
         let side = (layout.screenWidth - layout.gap) / 2
         let reach = zip([-1, 1], zip(taken, fit)).map { step, room -> CGFloat in
-            guard let taken = room.0, usage.menus != nil, room.1.showsFirst, state.spaces.indices.contains(index + step) else { return 0 }
+            guard let taken = room.0, room.1.showsFirst, state.spaces.indices.contains(index + step) else { return 0 }
             return max(0, min(side - taken - 2, layout.margin + layout.iconSize + 4))
         }
         drop.reach(left: reach[0], right: reach[1], enabled: enabled)

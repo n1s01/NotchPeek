@@ -30,7 +30,6 @@ if CommandLine.arguments.contains("--dump") {
                   names, "anchor", space.anchor.map(String.init) ?? "none")
         }
     }
-    MenuBarReader.dump().forEach { print($0) }
     exit(0)
 }
 
