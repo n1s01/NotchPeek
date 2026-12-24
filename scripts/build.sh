@@ -24,8 +24,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-# macOS remembers the Accessibility permission by certificate, so a build signed
-# without one loses it on every update.
+# macOS remembers permissions by certificate, so a build signed without one loses
+# them on every update.
 IDENTITY="NotchPeek Signing"
 security find-identity -p codesigning | grep -q "\"$IDENTITY\"" || IDENTITY="-"
 codesign --force --sign "$IDENTITY" "$APP"

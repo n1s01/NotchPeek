@@ -16,7 +16,8 @@ main() {
     curl -fsSL "$url" -o "$WORK/NotchPeek.zip"
     ditto -x -k "$WORK/NotchPeek.zip" "$WORK"
     # Only a build signed by the author replaces the installed one.
-    codesign --verify --strict -R="$signer" "$WORK/NotchPeek.app"
+    codesign --verify --strict -R="$signer" "$WORK/NotchPeek.app" 2>/dev/null \
+        || { echo "The download is damaged or was not signed by the author, so nothing was installed." >&2; exit 1; }
 
     pkill -x NotchPeek 2>/dev/null && sleep 0.5 || true
     mkdir -p "$HOME/Applications"

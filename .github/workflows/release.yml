@@ -56,7 +56,7 @@ jobs:
       - name: Build
         run: scripts/build.sh
 
-      # Another certificate would make every user grant Accessibility again.
+      # install.sh refuses builds signed with another certificate.
       - name: Check the signature
         if: env.PUBLISHES == 'true'
         run: |
