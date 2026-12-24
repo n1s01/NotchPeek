@@ -41,6 +41,7 @@ final class DisplayOverlay: NSObject {
     let layout: ScreenLayout
     private let space: OverlaySpace
     private var dot: OverlayWindow?
+    private let drop: DropPanel
     private var clusters: [SpaceID: Cluster] = [:]
     private var state: DisplaySpaces?
 
@@ -63,7 +64,9 @@ final class DisplayOverlay: NSObject {
     init(screen: NSScreen, layout: ScreenLayout, space: OverlaySpace) {
         self.layout = layout
         self.space = space
+        drop = DropPanel(screen: screen, layout: layout, space: space)
         super.init()
+        drop.onChange = { [weak self] in self?.wake() }
         if !layout.hasNotch {
             let mark = CALayer()
             mark.frame = CGRect(x: 0, y: 0, width: 4, height: 4)
@@ -83,6 +86,7 @@ final class DisplayOverlay: NSObject {
         link?.invalidate()
         sampler?.stop()
         dot?.close()
+        drop.dispose()
         clusters.values.forEach { $0.close() }
         clusters = [:]
     }
@@ -95,6 +99,7 @@ final class DisplayOverlay: NSObject {
         let first = state == nil
         guard new != state else { return }
         state = new
+        drop.show(new)
         sampler?.follow(.init(
             displayKey: layout.uuid, home: CGDisplayBounds(layout.displayID).minX,
             anchors: Dictionary(new.spaces.compactMap { s in s.anchor.map { (s.id, $0) } }, uniquingKeysWith: { a, _ in a }),
@@ -140,11 +145,25 @@ final class DisplayOverlay: NSObject {
         }
     }
 
+    func closeDrop() { drop.close() }
+
     func wake() {
         guard let link, link.isPaused else { return }
         lastFrame = 0
         sampler?.setActive(true)
         link.isPaused = false
+    }
+
+    /// The nearest icons can be clicked together with the notch, but only when
+    /// it is known that no menu or status icon is hiding under them.
+    private func updateReach(in state: DisplaySpaces, enabled: Bool) {
+        let index = Int(progress.target.rounded())
+        let side = (layout.screenWidth - layout.gap) / 2
+        let reach = [(-1, usage?.menus), (1, usage?.icons)].map { step, taken -> CGFloat in
+            guard let taken, state.spaces.indices.contains(index + step) else { return 0 }
+            return max(0, min(side - taken - 2, layout.margin + layout.iconSize + 4))
+        }
+        drop.reach(left: reach[0], right: reach[1], enabled: enabled)
     }
 
     // MARK: Animation
@@ -186,11 +205,10 @@ final class DisplayOverlay: NSObject {
             progress.step(dt, speed: tracking ? 150 : 18)
         }
 
-
         // Without a notch the strip would cover full-screen content, so there it
-        // only appears while swiping.
+        // only appears while swiping. The open drop flows right over it.
         let fullScreen = state.spaces[safe: Int(progress.target.rounded())]?.isFullScreen ?? false
-        visibility.target = layout.hasNotch || !fullScreen || tracking ? 1 : 0
+        visibility.target = layout.hasNotch || ((!fullScreen || tracking) && !drop.isOpen) ? 1 : 0
         visibility.step(dt, speed: 12)
 
         let fit = fits(at: Int(progress.target.rounded()), in: state)
@@ -200,6 +218,8 @@ final class DisplayOverlay: NSObject {
             second[side].target = fit[side].showsSecond ? 1 : 0
             second[side].step(dt, speed: 14)
         }
+
+        updateReach(in: state, enabled: layout.hasNotch || !fullScreen)
 
         let shown = max(0, min(1, visibility.value))
         let display = CGDisplayBounds(layout.displayID)

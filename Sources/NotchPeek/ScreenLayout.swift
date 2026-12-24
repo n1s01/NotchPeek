@@ -16,10 +16,16 @@ struct ScreenLayout: Equatable {
     let scale: CGFloat
     let screenWidth: CGFloat
     let panelFrame: CGRect
+    let screenFrame: CGRect
 
     /// The empty middle in global display coordinates.
     var bar: MenuBarReader.Bar {
         .init(display: CGDisplayBounds(displayID), gapStart: panelFrame.midX - gap / 2, gapEnd: panelFrame.midX + gap / 2)
+    }
+
+    /// Clickable area: the empty middle and some room on each side of it.
+    func triggerFrame(left: CGFloat, right: CGFloat) -> CGRect {
+        CGRect(x: panelFrame.midX - gap / 2 - left, y: panelFrame.minY, width: gap + left + right, height: panelFrame.height)
     }
 
     init?(screen: NSScreen) {
@@ -49,6 +55,7 @@ struct ScreenLayout: Equatable {
         rest = gap / 2 + margin + iconSize / 2
         scale = screen.backingScaleFactor
         screenWidth = frame.width
+        screenFrame = frame
         let width = (rest + 90) * 2
         panelFrame = CGRect(x: (center - width / 2).rounded(), y: frame.maxY - barHeight,
                             width: width, height: barHeight)

@@ -17,6 +17,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let loginItem = NSMenuItem(title: "", action: #selector(toggleLogin), keyEquivalent: "")
     private let secondItem = NSMenuItem(title: "", action: #selector(toggleSecondStep), keyEquivalent: "")
     private var sizeItems: [NSMenuItem] = []
+    private var triggerItems: [NSMenuItem] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         rebuild()
@@ -94,7 +95,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func observe() {
         let workspace = NSWorkspace.shared.notificationCenter
         workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.overlays.forEach { $0.wake() }
+            self?.overlays.forEach { $0.closeDrop(); $0.wake() }
             self?.refresh()
             self?.measureMenuBar()
         }
@@ -140,6 +141,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
 
+        let triggers = NSMenu()
+        for (trigger, title) in [(Settings.Trigger.click, text("По клику", "On click")),
+                                 (.hover, text("По наведению", "On hover"))] {
+            let choice = NSMenuItem(title: title, action: #selector(chooseTrigger(_:)), keyEquivalent: "")
+            choice.target = self
+            choice.tag = trigger.rawValue
+            triggers.addItem(choice)
+            triggerItems.append(choice)
+        }
+        let triggerItem = NSMenuItem(title: text("Открывать каплю", "Open the drop"), action: nil, keyEquivalent: "")
+        triggerItem.submenu = triggers
+        menu.addItem(triggerItem)
+
         secondItem.title = text("Показывать два шага", "Show two steps")
         secondItem.target = self
         menu.addItem(secondItem)
@@ -173,9 +187,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuWillOpen(_ menu: NSMenu) {
+        overlays.forEach { $0.closeDrop() }
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
         secondItem.state = Settings.showsSecondStep ? .on : .off
         sizeItems.forEach { $0.state = $0.tag == Settings.iconSize.rawValue ? .on : .off }
+        triggerItems.forEach { $0.state = $0.tag == Settings.trigger.rawValue ? .on : .off }
         fitItem.state = MenuBarReader.isAllowed ? .on : .off
     }
 
@@ -201,6 +217,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleSecondStep() {
         Settings.showsSecondStep.toggle()
         overlays.forEach { $0.wake() }
+    }
+
+    @objc private func chooseTrigger(_ sender: NSMenuItem) {
+        if let trigger = Settings.Trigger(rawValue: sender.tag) { Settings.trigger = trigger }
     }
 
     @objc private func chooseSize(_ sender: NSMenuItem) {

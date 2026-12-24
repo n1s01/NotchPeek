@@ -1,5 +1,24 @@
 import AppKit
 
+extension NSPanel {
+    /// Transparent click-through panel that floats above every desktop.
+    static func overlay(frame: CGRect, space: OverlaySpace) -> NSPanel {
+        let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.animationBehavior = .none
+        panel.level = .screenSaver
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        panel.orderFrontRegardless()
+        space.add(windowNumber: panel.windowNumber)
+        return panel
+    }
+}
+
 /// Click-through window whose picture never changes while it moves.
 ///
 /// macOS stops refreshing window *contents* while desktops slide, which freezes
@@ -14,18 +33,8 @@ final class OverlayWindow {
     init(layer: CALayer, size: CGSize, on screen: ScreenLayout, space: OverlaySpace) {
         self.size = size
         let bar = screen.panelFrame
-        panel = NSPanel(contentRect: CGRect(x: bar.midX - size.width / 2, y: bar.midY - size.height / 2,
-                                            width: size.width, height: size.height),
-                        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.ignoresMouseEvents = true
-        panel.hidesOnDeactivate = false
-        panel.isReleasedWhenClosed = false
-        panel.animationBehavior = .none
-        panel.level = .screenSaver
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        panel = .overlay(frame: CGRect(x: bar.midX - size.width / 2, y: bar.midY - size.height / 2,
+                                       width: size.width, height: size.height), space: space)
         let root = CALayer()
         let view = NSView(frame: CGRect(origin: .zero, size: size))
         view.layer = root
@@ -33,8 +42,6 @@ final class OverlayWindow {
         root.addSublayer(layer)
         panel.contentView = view
         panel.alphaValue = 0
-        panel.orderFrontRegardless()
-        space.add(windowNumber: panel.windowNumber)
     }
 
     /// `center` is in global display coordinates, with the origin at the top left.

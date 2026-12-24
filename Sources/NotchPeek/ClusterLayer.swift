@@ -135,6 +135,12 @@ enum IconCache {
 
     static func forget(_ pid: pid_t) { lock.withLock { icons[pid] = nil } }
 
+    /// Gives an icon to an app that doesn't exist, for the showcase video.
+    static func pretend(_ pid: pid_t, looksLike image: NSImage) {
+        let result = render(image)
+        lock.withLock { icons[pid] = result }
+    }
+
     static let emptyDesktop: CGImage? = {
         let config = NSImage.SymbolConfiguration(pointSize: 40, weight: .medium)
             .applying(.init(paletteColors: [NSColor.white.withAlphaComponent(0.8)]))

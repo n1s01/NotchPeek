@@ -38,6 +38,11 @@ if let flag = CommandLine.arguments.firstIndex(of: "--preview"), CommandLine.arg
     exit(0)
 }
 
+if let flag = CommandLine.arguments.firstIndex(of: "--preview-drop"), CommandLine.arguments.count > flag + 1 {
+    Preview.writeDrop(to: CommandLine.arguments[flag + 1])
+    exit(0)
+}
+
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 app.delegate = AppController.shared

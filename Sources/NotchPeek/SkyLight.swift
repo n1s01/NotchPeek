@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-// Private WindowServer API. Read-only except for the dedicated overlay space,
-// and works with SIP enabled.
+// Private WindowServer API; works with SIP enabled. Only our own windows are
+// moved between spaces, everything else is read or brought to the front.
 
 typealias ConnectionID = Int32
 typealias SpaceID = Int
@@ -36,6 +36,21 @@ func CGSHideSpaces(_ cid: ConnectionID, _ spaces: CFArray)
 
 @_silgen_name("CGSAddWindowsToSpaces")
 func CGSAddWindowsToSpaces(_ cid: ConnectionID, _ windows: CFArray, _ spaces: CFArray)
+
+@_silgen_name("CGSRemoveWindowsFromSpaces")
+func CGSRemoveWindowsFromSpaces(_ cid: ConnectionID, _ windows: CFArray, _ spaces: CFArray)
+
+struct ProcessSerial {
+    var high: UInt32 = 0
+    var low: UInt32 = 0
+}
+
+@_silgen_name("GetProcessForPID")
+func GetProcessForPID(_ pid: pid_t, _ psn: UnsafeMutablePointer<ProcessSerial>) -> Int32
+
+/// Brings one window of an app to the front rather than all of them.
+@_silgen_name("_SLPSSetFrontProcessWithOptions") @discardableResult
+func _SLPSSetFrontProcessWithOptions(_ psn: UnsafeMutablePointer<ProcessSerial>, _ window: CGWindowID, _ options: UInt32) -> Int32
 
 @_silgen_name("CGSSetWindowTransform") @discardableResult
 func CGSSetWindowTransform(_ cid: ConnectionID, _ window: CGWindowID, _ transform: CGAffineTransform) -> Int32
