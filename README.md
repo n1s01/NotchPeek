@@ -1,98 +1,102 @@
 # NotchPeek
 
-Показывает у чёлки, какие приложения открыты на соседних рабочих столах, и переключает
-на любой из них одним кликом.
+**English** · [Русский](README.ru.md)
 
-![Капля вытекает из чёлки и переключает рабочие столы](docs/showcase.gif)
+Shows beside the notch which apps are open on your neighbouring desktops, and takes you to
+any desktop with one click.
 
-Бесплатно, без рекламы и сбора данных. Особых разрешений не просит. Нужен Mac на Apple
-Silicon (M1 и новее) с macOS 14 или новее.
+![A drop flows out of the notch and switches desktops](docs/showcase.gif)
 
-## Установка
+Free, with no ads and no data collection. It asks for no special permissions. You need a
+Mac with Apple Silicon (M1 or later) and macOS 14 or later.
 
-Откройте Терминал, вставьте команду и нажмите Return:
+## Installation
+
+Open Terminal, paste the command and press Return:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/n1s01/NotchPeek/main/scripts/install.sh | bash
 ```
 
-![Установка одной командой](docs/install.gif)
+![Installing with one command](docs/install.gif)
 
-Команда скачает последнюю версию, проверит подпись и запустит приложение. **Обновляется
-NotchPeek этой же командой.** Что нового — в [списке изменений](CHANGELOG.md).
+It downloads the latest version, checks its signature and starts the app. **Run the same
+command to update.** See [what's new](CHANGELOG.md).
 
-Если вы редко пользуетесь Терминалом, macOS может предупредить о вставке. Она
-предупреждает так о командах с любых сайтов; что делает наша, видно в
-[install.sh](scripts/install.sh).
+If you rarely use Terminal, macOS may warn you about pasting. It does so for commands from
+any website; you can read what ours does in [install.sh](scripts/install.sh).
 
 > [!WARNING]
-> Если скачать приложение через браузер, macOS его **заблокирует**, и запуск придётся
-> разрешать в настройках для каждой новой версии. Вируса она не нашла: у NotchPeek нет
-> платной проверки Apple за $99 в год. Команда выше обходится без этого.
+> If you download the app with a browser, macOS **blocks** it, and you have to allow every
+> new version in System Settings. It has not found a virus: NotchPeek simply doesn't have
+> Apple's paid verification, which costs $99 a year. The command above avoids this.
 
 <details>
-<summary><b>Без Терминала: скачать вручную и разрешить запуск</b></summary>
+<summary><b>Without Terminal: download it yourself and allow it to open</b></summary>
 
 <br>
 
-1. Скачайте [NotchPeek.zip](https://github.com/n1s01/NotchPeek/releases/latest/download/NotchPeek.zip),
-   распакуйте и перенесите NotchPeek в «Программы».
-2. Откройте его. Когда macOS откажет, нажмите «Готово», а не «Переместить в Корзину».
-3. Откройте Системные настройки → «Конфиденциальность и безопасность», прокрутите вниз,
-   нажмите «Все равно открыть» и подтвердите паролем.
+1. Download [NotchPeek.zip](https://github.com/n1s01/NotchPeek/releases/latest/download/NotchPeek.zip),
+   unzip it and move NotchPeek to Applications.
+2. Open it. When macOS refuses, click “Done”, not “Move to Trash”.
+3. Open System Settings → Privacy & Security, scroll down, click “Open Anyway” and confirm
+   with your password.
 
-![Как разрешить заблокированное приложение](docs/blocked.gif)
+![How to allow a blocked app](docs/blocked.gif)
 
 </details>
 
-## Как пользоваться
+## How to use it
 
-### Видеть соседние столы
+### See your neighbouring desktops
 
-Слева от чёлки — то, что откроется при свайпе в одну сторону, справа — в другую. Ближе к
-чёлке соседний стол, дальше и бледнее — следующий за ним. Иконки едут вслед за пальцами.
+The icons left of the notch show where a swipe one way takes you, the icons on the right
+show the other way. The nearest one is the next desktop, the smaller and dimmer one is the
+desktop after it. They follow your fingers as you swipe.
 
-![Иконки у чёлки едут вслед за свайпом](docs/swipe.gif)
+![Icons beside the notch follow a swipe](docs/swipe.gif)
 
-Если места у чёлки не хватает, иконки уступают его значкам строки меню и прячутся.
+When there is no room beside the notch, they make way for your menu bar icons and hide.
 
-### Переключаться
+### Switch desktops
 
-Нажмите на чёлку: из неё вытечет капля со всеми рабочими столами. Нажмите на иконку, чтобы
-перейти. Клик мимо убирает каплю.
+Click the notch, and a drop with all your desktops flows out of it. Click an icon to go
+there, or click elsewhere to put the drop away.
 
-Можно и не нажимать: включите «По наведению», и капля откроется, когда курсор остановится
-на чёлке. Если просто провести мимо, ничего не произойдёт.
+You don't even have to click: choose “On hover”, and the drop opens when the pointer rests
+on the notch. Just passing by doesn't open it.
 
-![Открывать каплю по наведению](docs/hover.gif)
+![Opening the drop on hover](docs/hover.gif)
 
-## Настройки
+## Settings
 
-Нажмите на значок NotchPeek в строке меню. Если его не видно, откройте приложение ещё раз.
+Click the NotchPeek icon in the menu bar. If you can't see it, open the app again.
 
-| Пункт | Что делает |
+| Item | What it does |
 | --- | --- |
-| Открывать каплю | По клику или по наведению |
-| Показывать два шага | Вторая, дальняя иконка с каждой стороны |
-| Размер иконок | Маленькие, обычные или крупные |
-| Подстраиваться под меню приложений | Прячет иконки слева, если до них дотянулось длинное меню. Требует разрешить полное управление Mac, и без него всё остальное работает |
-| Запускать при входе | Открывать NotchPeek вместе с Mac |
+| Open the drop | On click or on hover |
+| Show two steps | A second, farther icon on each side |
+| Icon size | Small, normal or large |
+| Fit around app menus | Hides the icons on the left when a long menu reaches them. Needs permission to control your whole Mac; everything else works without it |
+| Launch at login | Opens NotchPeek together with your Mac |
 
-## Вопросы
+## Questions
 
-**После перехода столы меняются местами.** Так macOS делает сама. Выключите «Автоматически
-упорядочивать Spaces» в Системных настройках → «Рабочий стол и Dock».
+**My desktops change places after switching.** macOS does that by itself. Turn off
+“Automatically rearrange Spaces based on most recent use” in System Settings → Desktop &
+Dock.
 
-**У меня нет чёлки.** Иконки встанут вокруг точки в центре строки меню, а в полном экране
-появятся только на время свайпа.
+**My screen has no notch.** The icons stand around a dot in the middle of the menu bar. In
+full screen they only appear while you swipe.
 
-**Перестало работать после обновления macOS.** NotchPeek опирается на закрытые части
-системы, и большое обновление может их изменить. Установите последнюю версию, а если не
-помогло, [напишите нам](https://github.com/n1s01/NotchPeek/issues).
+**It stopped working after a macOS update.** NotchPeek relies on private parts of macOS that
+a big update can change. Install the latest version, and if that doesn't help,
+[tell us](https://github.com/n1s01/NotchPeek/issues).
 
-**Как удалить?** Выберите «Выйти из NotchPeek» в меню и удалите приложение из папки
-«Программы» (после установки командой — `~/Applications`).
+**How do I remove it?** Choose “Quit NotchPeek” in its menu and delete the app from
+Applications (`~/Applications` if you installed it with the command).
 
 ---
 
-Хотите собрать сами или помочь с кодом — [CONTRIBUTING.md](CONTRIBUTING.md). Лицензия [MIT](LICENSE).
+Want to build it yourself or help with the code? See [CONTRIBUTING.md](CONTRIBUTING.md).
+Licensed under [MIT](LICENSE).

@@ -14,7 +14,7 @@ LAST="$(git tag --list 'v[0-9]*' --sort=-v:refname | head -1)"
 if [[ -z "$LAST" ]]; then echo release; exit; fi
 if [[ "$LAST" == "v$VERSION" ]]; then
     git diff --quiet "$LAST" HEAD -- Sources scripts/build.sh Package.swift \
-        || fail "the app changed since $LAST: raise VERSION and describe the change in CHANGELOG.md"
+        || fail "the app changed since $LAST: raise VERSION and describe the change in CHANGELOG.md and CHANGELOG.ru.md"
     echo released
     exit
 fi

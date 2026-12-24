@@ -1,7 +1,7 @@
 #!/bin/bash
 # Renders the films for the README into docs/. Needs ffmpeg.
 #   scripts/showcase.sh            all of them
-#   scripts/showcase.sh install    only the named ones
+#   scripts/showcase.sh install    only the named ones; .ru is the Russian version
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,7 +14,8 @@ swiftc -O -o "$WORK/showcase" scripts/showcase/*.swift "${SOURCES[@]}" \
 
 mkdir -p docs
 PARTS=4
-for film in "${@:-showcase swipe hover install blocked}"; do for film in $film; do
+[[ $# -gt 0 ]] || set -- showcase swipe hover hover.ru install install.ru blocked blocked.ru
+for film in "$@"; do
     FRAMES="$("$WORK/showcase" "$film" length)"
     SIZE=$(((FRAMES + PARTS - 1) / PARTS))
     PIDS=()
@@ -35,4 +36,4 @@ for film in "${@:-showcase swipe hover install blocked}"; do for film in $film; 
             -movflags +faststart -map_metadata -1 docs/showcase.mp4
     fi
     ls -lh "docs/$film.gif"
-done; done
+done

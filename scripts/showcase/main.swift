@@ -4,7 +4,7 @@ import AppKit
 // `showcase film first count` renders a part, so that several can run side by side,
 // and `showcase film length` prints the number of frames.
 
-let name = CommandLine.arguments[1]
+let name = CommandLine.arguments[1].replacingOccurrences(of: ".ru", with: "")
 let film = films[name]!
 if CommandLine.arguments.count == 3 { print(Int(film.length * fps)); exit(0) }
 

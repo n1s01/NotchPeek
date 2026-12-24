@@ -1,7 +1,11 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// Every film by the name of its file in docs/.
+/// Films with text exist in two languages: `hover` and `hover.ru`.
+private let isRussian = CommandLine.arguments[1].hasSuffix(".ru")
+private func tr(_ russian: String, _ english: String) -> String { isRussian ? russian : english }
+
+/// Every film by the name of its file in docs/, without the language.
 let films: [String: Film] = ["showcase": showcase, "swipe": swipe, "hover": hover, "install": install, "blocked": blocked]
 
 private let away = CGPoint(x: 1010, y: 560)
@@ -35,7 +39,7 @@ private let swipe = Film(
     length: 6.4,
     route: [(0, CGPoint(x: 1300, y: 700)), (6.4, CGPoint(x: 1300, y: 700))],
     camera: [(0, 2.2, 756, 212), (6.4, 2.2, 756, 212)],
-    menus: russianMenus,
+    menus: localMenus,
     swipe: { time in swipes.reduce(1) { $0 + $1.by * ramp(time, $1.from, $1.to) } },
     caption: { ctx, time in
         let pad = CGRect(x: canvas.width / 2 - 190, y: 690, width: 380, height: 236)
@@ -71,24 +75,24 @@ private let hover = Film(
     ],
     clicks: [1.2, 3.0, 5.8],
     camera: [(0, 1.75, 950, 273), (8.6, 1.75, 950, 273)],
-    menus: russianMenus,
+    menus: localMenus,
     opensOnHover: { $0 > 3.2 },
     windows: { ctx, time in
         let shown = min(ramp(time, 1.2, 1.28), 1 - ramp(time, 3.1, 3.25))
         let open = time > 1.85
         menu(ctx, at: menuOrigin, width: 290, rows: [
-            Row("Открывать каплю", arrow: true, lit: open), Row("Показывать два шага", check: true), Row("Размер иконок", arrow: true),
-            Row("Подстраиваться под меню приложений"), nil, Row("Запускать при входе", check: true), Row("Выйти из NotchPeek"),
+            Row(tr("Открывать каплю", "Open the drop"), arrow: true, lit: open), Row(tr("Показывать два шага", "Show two steps"), check: true), Row(tr("Размер иконок", "Icon size"), arrow: true),
+            Row(tr("Подстраиваться под меню приложений", "Fit around app menus")), nil, Row(tr("Запускать при входе", "Launch at login"), check: true), Row(tr("Выйти из NotchPeek", "Quit NotchPeek")),
         ], alpha: shown)
         let picked = time > 3.0
         menu(ctx, at: choiceOrigin, width: 158, rows: [
-            Row("По клику", check: !picked, lit: time > 2.4 && time < 2.65), Row("По наведению", check: picked, lit: time >= 2.65),
+            Row(tr("По клику", "On click"), check: !picked, lit: time > 2.4 && time < 2.65), Row(tr("По наведению", "On hover"), check: picked, lit: time >= 2.65),
         ], alpha: min(ramp(time, 1.95, 2.05), 1 - ramp(time, 3.1, 3.25)))
     },
     menuBar: { ctx, time in appIcon(ctx, x: 941, lit: time > 1.2 && time < 3.2) },
     caption: { ctx, time in
-        caption(ctx, "В меню NotchPeek выберите «По наведению»", time, 0, 3.4)
-        caption(ctx, "Задержите курсор на чёлке — капля откроется сама", time, 3.6, 8.2)
+        caption(ctx, tr("В меню NotchPeek выберите «По наведению»", "Choose “On hover” in the NotchPeek menu"), time, 0, 3.4)
+        caption(ctx, tr("Задержите курсор на чёлке — капля откроется сама", "Rest the pointer on the notch and the drop opens"), time, 3.6, 8.2)
     },
     loops: true)
 
@@ -100,10 +104,10 @@ private let install = Film(
     length: 8.8,
     route: [(0, CGPoint(x: 1010, y: 470)), (8.8, CGPoint(x: 1010, y: 470))],
     camera: [(0, 1.6, 756, 300), (5.0, 1.6, 756, 300), (6.0, 2.3, 756, 205), (8.8, 2.3, 756, 205)],
-    menus: russianMenus, isBare: true,
+    menus: localMenus, isBare: true,
     peek: { ramp($0, 4.9, 5.8) },
     windows: { ctx, time in
-        fade(ctx, 1 - ramp(time, 5.4, 5.9)) { window(ctx, CGRect(x: 306, y: 124, width: 900, height: 330), color: 0x15191A, bar: 0x252B2C, title: "Терминал", ink: 0xC9D2CF) { box in
+        fade(ctx, 1 - ramp(time, 5.4, 5.9)) { window(ctx, CGRect(x: 306, y: 124, width: 900, height: 330), color: 0x15191A, bar: 0x252B2C, title: tr("Терминал", "Terminal"), ink: 0xC9D2CF) { box in
             let font = NSFont.monospacedSystemFont(ofSize: 17, weight: .regular)
             let columns = 82
             var lines: [(String, UInt32)] = []
@@ -119,9 +123,9 @@ private let install = Film(
     },
     menuBar: { ctx, time in appIcon(ctx, x: 941, alpha: ramp(time, 4.9, 5.3)) },
     caption: { ctx, time in
-        caption(ctx, "1. Откройте Терминал и вставьте команду", keys: "⌘ V", pressed: abs(time - 1.5) < 0.13, time, 0, 2.3)
-        caption(ctx, "2. Нажмите Return", keys: "⏎", pressed: abs(time - 3.0) < 0.13, time, 2.4, 4.6)
-        caption(ctx, "Готово: иконки соседних десктопов у чёлки", time, 5.2, 8.4)
+        caption(ctx, tr("1. Откройте Терминал и вставьте команду", "1. Open Terminal and paste the command"), keys: "⌘ V", pressed: abs(time - 1.5) < 0.13, time, 0, 2.3)
+        caption(ctx, tr("2. Нажмите Return", "2. Press Return"), keys: "⏎", pressed: abs(time - 3.0) < 0.13, time, 2.4, 4.6)
+        caption(ctx, tr("Готово: иконки соседних десктопов у чёлки", "Done: your other desktops are beside the notch"), time, 5.2, 8.4)
     },
     loops: true)
 
@@ -140,11 +144,11 @@ private let blocked = Film(
     ],
     clicks: [1.1, 1.3, 3.5, 7.0],
     camera: [(0, 1.6, 756, 300), (10.2, 1.6, 756, 300)],
-    menus: russianMenus, isBare: true,
+    menus: localMenus, isBare: true,
     peek: { ramp($0, 7.6, 8.4) },
     windows: { ctx, time in
         fade(ctx, 1 - ramp(time, 7.1, 7.4)) {
-            window(ctx, CGRect(x: 456, y: 180, width: 600, height: 290), color: 0xFFFFFF, bar: 0xF3F3F4, title: "Загрузки", ink: 0x4A4A4E) { box in
+            window(ctx, CGRect(x: 456, y: 180, width: 600, height: 290), color: 0xFFFFFF, bar: 0xF3F3F4, title: tr("Загрузки", "Downloads"), ink: 0x4A4A4E) { box in
                 fill(ctx, CGRect(x: middle - 52, y: 244, width: 104, height: 104), rgb(0, time > 1.05 ? 0.1 : 0), radius: 12)
                 drawImage(ctx, bundleIcon, in: CGRect(x: middle - 44, y: 252, width: 88, height: 88))
                 label(ctx, "NotchPeek", in: CGRect(x: box.minX, y: 356, width: box.width, height: 22), size: 14, color: 0x222224)
@@ -153,47 +157,47 @@ private let blocked = Film(
         pop(ctx, alert, min(ramp(time, 1.6, 1.8), 1 - ramp(time, 3.55, 3.7))) {
             panel(ctx, alert, color: 0xF4F4F5, radius: 22)
             drawImage(ctx, warning, in: CGRect(x: alert.midX - 28, y: alert.minY + 24, width: 56, height: 50))
-            label(ctx, "Файл «NotchPeek» не был открыт", in: CGRect(x: alert.minX + 20, y: alert.minY + 88, width: 260, height: 20), size: 14, weight: .bold, color: 0x1D1D1F)
-            label(ctx, "Apple не удалось подтвердить, что файл «NotchPeek» не содержит вредоносного ПО, которое может нанести вред Вашему Mac или конфиденциальности Ваших данных.",
+            label(ctx, tr("Файл «NotchPeek» не был открыт", "“NotchPeek” Not Opened"), in: CGRect(x: alert.minX + 20, y: alert.minY + 88, width: 260, height: 20), size: 14, weight: .bold, color: 0x1D1D1F)
+            label(ctx, tr("Apple не удалось подтвердить, что файл «NotchPeek» не содержит вредоносного ПО, которое может нанести вред Вашему Mac или конфиденциальности Ваших данных.", "Apple could not verify “NotchPeek” is free of malware that may harm your Mac or compromise your privacy."),
                   in: CGRect(x: alert.minX + 22, y: alert.minY + 116, width: 256, height: 100), size: 12.5, color: 0x3A3A3C)
-            button(ctx, "Готово", CGRect(x: alert.minX + 20, y: 386, width: 260, height: 32), color: 0x0A7AFF, ink: 0xFFFFFF)
-            button(ctx, "Переместить в Корзину", CGRect(x: alert.minX + 20, y: 424, width: 260, height: 32), color: 0xDFDFE2, ink: 0x1D1D1F)
+            button(ctx, tr("Готово", "Done"), CGRect(x: alert.minX + 20, y: 386, width: 260, height: 32), color: 0x0A7AFF, ink: 0xFFFFFF)
+            button(ctx, tr("Переместить в Корзину", "Move to Trash"), CGRect(x: alert.minX + 20, y: 424, width: 260, height: 32), color: 0xDFDFE2, ink: 0x1D1D1F)
         }
         pop(ctx, pane, min(ramp(time, 4.0, 4.25), 1 - ramp(time, 7.1, 7.35))) {
             window(ctx, pane, color: 0xF6F6F7, bar: 0xF6F6F7, title: "", ink: 0x1D1D1F) { box in
                 fill(ctx, CGRect(x: box.minX, y: box.minY, width: 230, height: box.height), rgb(0xE8E8EB))
                 lights(ctx, box)
-                for (i, item) in ["Основные", "Универсальный доступ", "Рабочий стол и Dock", "Экраны", "Конфиденциальность\nи безопасность", "Пользователи"].enumerated() {
-                    let chosen = i == 4, y = box.minY + 56 + CGFloat(i) * 42 + (i > 4 ? 12 : 0)
-                    if chosen { fill(ctx, CGRect(x: box.minX + 10, y: y - 8, width: 210, height: 48), rgb(0x0A7AFF), radius: 8) }
-                    fill(ctx, CGRect(x: box.minX + 20, y: y + (chosen ? 5 : -2), width: 22, height: 22), rgb([0x8E8E93, 0x0A7AFF, 0x1D1D1F, 0x32ADE6, 0xFFFFFF, 0x34C759][i]), radius: 6)
+                for (i, item) in (isRussian ? ["Основные", "Универсальный доступ", "Рабочий стол и Dock", "Экраны", "Конфиденциальность\nи безопасность", "Пользователи"] : ["General", "Accessibility", "Desktop & Dock", "Displays", "Privacy & Security", "Users & Groups"]).enumerated() {
+                    let chosen = i == 4, tall: CGFloat = isRussian ? 12 : 0, y = box.minY + 56 + CGFloat(i) * 42 + (i > 4 ? tall : 0)
+                    if chosen { fill(ctx, CGRect(x: box.minX + 10, y: y - 8, width: 210, height: 34 + tall), rgb(0x0A7AFF), radius: 8) }
+                    fill(ctx, CGRect(x: box.minX + 20, y: y + (chosen && isRussian ? 5 : -2), width: 22, height: 22), rgb([0x8E8E93, 0x0A7AFF, 0x1D1D1F, 0x32ADE6, 0xFFFFFF, 0x34C759][i]), radius: 6)
                     label(ctx, item, in: CGRect(x: box.minX + 52, y: y, width: 170, height: 40), size: 13, color: chosen ? 0xFFFFFF : 0x1D1D1F, alignment: .left)
                 }
                 let x = box.minX + 254
-                label(ctx, "Конфиденциальность и безопасность", in: CGRect(x: x, y: box.minY + 18, width: 480, height: 24), size: 16, weight: .bold, color: 0x1D1D1F, alignment: .left)
+                label(ctx, tr("Конфиденциальность и безопасность", "Privacy & Security"), in: CGRect(x: x, y: box.minY + 18, width: 480, height: 24), size: 16, weight: .bold, color: 0x1D1D1F, alignment: .left)
                 for i in 0..<3 {
                     fill(ctx, CGRect(x: x, y: box.minY + 58 + CGFloat(i) * 46, width: 502, height: 38), rgb(0xFFFFFF), radius: 10)
                     fill(ctx, CGRect(x: x + 16, y: box.minY + 72 + CGFloat(i) * 46, width: 150 + CGFloat(i * 37 % 60), height: 9), rgb(0xD3D3D8), radius: 4)
                 }
-                label(ctx, "Безопасность", in: CGRect(x: x + 4, y: box.minY + 208, width: 300, height: 20), size: 14, weight: .bold, color: 0x1D1D1F, alignment: .left)
+                label(ctx, tr("Безопасность", "Security"), in: CGRect(x: x + 4, y: box.minY + 208, width: 300, height: 20), size: 14, weight: .bold, color: 0x1D1D1F, alignment: .left)
                 fill(ctx, CGRect(x: x, y: box.minY + 238, width: 502, height: 72), rgb(0xFFFFFF), radius: 10)
-                label(ctx, "Файл «NotchPeek» заблокирован для защиты Вашего Mac.", in: CGRect(x: x + 16, y: box.minY + 256, width: 300, height: 40), size: 13, color: 0x1D1D1F, alignment: .left)
-                button(ctx, "Все равно открыть", anyway, color: time > 6 ? 0xD0D0D5 : 0xE3E3E7, ink: 0x1D1D1F)
+                label(ctx, tr("Файл «NotchPeek» заблокирован для защиты Вашего Mac.", "“NotchPeek” was blocked to protect your Mac."), in: CGRect(x: x + 16, y: box.minY + 256, width: 300, height: 40), size: 13, color: 0x1D1D1F, alignment: .left)
+                button(ctx, tr("Все равно открыть", "Open Anyway"), anyway, color: time > 6 ? 0xD0D0D5 : 0xE3E3E7, ink: 0x1D1D1F)
             }
         }
     },
     menuBar: { ctx, time in appIcon(ctx, x: 941, alpha: ramp(time, 7.6, 8.0)) },
     caption: { ctx, time in
-        caption(ctx, "1. macOS не даёт открыть — нажмите «Готово»", time, 0, 3.8)
-        caption(ctx, "2. Настройки → Конфиденциальность и безопасность", time, 4.0, 5.6)
-        caption(ctx, "3. Внизу нажмите «Все равно открыть»", time, 5.8, 7.3)
-        caption(ctx, "Готово: NotchPeek работает", time, 7.7, 9.8)
+        caption(ctx, tr("1. macOS не даёт открыть — нажмите «Готово»", "1. macOS refuses to open it: click “Done”"), time, 0, 3.8)
+        caption(ctx, tr("2. Настройки → Конфиденциальность и безопасность", "2. System Settings → Privacy & Security"), time, 4.0, 5.6)
+        caption(ctx, tr("3. Внизу нажмите «Все равно открыть»", "3. Scroll down and click “Open Anyway”"), time, 5.8, 7.3)
+        caption(ctx, tr("Готово: NotchPeek работает", "Done: NotchPeek is running"), time, 7.7, 9.8)
     },
     loops: true)
 
 // MARK: Parts
 
-private let russianMenus = ["Файл", "Правка", "Вид", "Окно"]
+private let localMenus = isRussian ? ["Файл", "Правка", "Вид", "Окно"] : ["File", "Edit", "View", "Window"]
 private let bundleIcon: CGImage = {
     var box = CGRect(x: 0, y: 0, width: 512, height: 512)
     return NSWorkspace.shared.icon(for: .applicationBundle).cgImage(forProposedRect: &box, context: nil, hints: nil)!
